@@ -186,6 +186,12 @@ for (const b of $('themes').children) b.onclick = () => setLook({theme: b.datase
 $('level').oninput = () => setLook({level: Number($('level').value)});
 systemDark.onchange = drawLook;
 
+function drawStartup(on) {
+  $('startup-line').hidden = $('startup-text').hidden = on === null;
+  $('startup').checked = Boolean(on);
+}
+$('startup').onchange = async () => drawStartup(await pywebview.api.set_startup($('startup').checked));
+
 /* ---- Add from Claude ---- */
 
 function say(text, good = false) {
@@ -284,6 +290,7 @@ document.body.classList.add('empty');
 drawLook();
 checkMaximized();
 addEventListener('pywebviewready', async () => {
+  drawStartup(await pywebview.api.startup());
   await pywebview.api.load();
   await update();
   refresh();

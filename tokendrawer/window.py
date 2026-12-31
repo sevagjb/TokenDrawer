@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 import webview
 
-from . import paths, settings
+from . import background, paths, settings
 from .dashboard import Dashboard
 
 TITLE = "TokenDrawer"
@@ -63,6 +63,7 @@ gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
 dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
 dwm.DwmEnableBlurBehindWindow.argtypes = [wintypes.HWND, ctypes.c_void_p]
 
+WM_QUERYENDSESSION = 0x11
 WM_SIZE, WM_NCCALCSIZE, WM_NCPAINT, WM_NCACTIVATE, WM_NCLBUTTONDOWN = 0x05, 0x83, 0x85, 0x86, 0xA1
 WM_DRAWCAPTION, WM_DRAWFRAME = 0xAE, 0xAF  # undocumented, sent by the theme engine
 WS_VISIBLE = 0x10000000
@@ -98,6 +99,7 @@ class NativeWindow:
         self.form = None
         self.hwnd = None
         self.minimized = False
+        self.ending = False  # Windows is shutting down, or Setup wants to replace the program
         self._proc = SUBCLASSPROC(self._message)  # must stay referenced
 
     def attach(self, form):
@@ -157,12 +159,24 @@ class NativeWindow:
         from System import Action
         self.form.Invoke(Action(action))
 
+    def open(self):
+        """Show the window again, from the tray or from behind other windows."""
+        hidden = not self.form.Visible
+        self.form.Show()
+        if user32.IsIconic(self.hwnd):
+            user32.ShowWindow(self.hwnd, 9)
+        self.form.Activate()
+        if hidden:
+            self._show_page()
+
     def _show_page(self):
         """A see-through WebView2 stays invisible after a restore until it is hidden and shown."""
         self.form.webview.Visible = False
         self.form.webview.Visible = True
 
     def _message(self, hwnd, message, wparam, lparam, _id, _data):
+        if message == WM_QUERYENDSESSION:
+            self.ending = True
         if message == WM_NCCALCSIZE and wparam:
             if user32.IsZoomed(hwnd):  # a maximized window hangs over the screen edge
                 edge = user32.GetSystemMetrics(32) + user32.GetSystemMetrics(92)
@@ -195,8 +209,10 @@ class NativeWindow:
 class Api:
     """Called from the page. Every call runs in its own thread, so the window never waits."""
 
-    def __init__(self, dashboard: Dashboard, native: NativeWindow, settings_path: Path):
+    def __init__(self, dashboard: Dashboard, native: NativeWindow, settings_path: Path, set_startup, startup):
         self._dashboard = dashboard
+        self._set_startup = set_startup
+        self._startup = startup
         self._native = native
         self._settings_path = settings_path
         self._look_lock = threading.Lock()
@@ -236,6 +252,14 @@ class Api:
     def blurred(self):
         return self._native.blurred
 
+    def startup(self):
+        """Whether it starts with Windows, or None when that isn't possible."""
+        return self._startup.on if self._startup.available else None
+
+    def set_startup(self, on):
+        self._set_startup(bool(on))
+        return self.startup()
+
     def resize(self, edge):
         def start():
             user32.ReleaseCapture()
@@ -253,12 +277,36 @@ class Api:
         self._native.run(lambda: self._native.form.Close())
 
 
-def open_window(db: Path, projects: Path):
+def open_window(db: Path, projects: Path, tray=False):
+    """Show the dashboard until it is closed. With tray, start as an icon next to the clock."""
+    only = None
+    if Path(db) == paths.default_db_path():  # made-up data can be open next to the real one
+        only = background.OnlyOne()
+        if not only.first:
+            if not tray:
+                only.show_first()
+            return
+    startup = background.Startup()
+    icon = None
     # With made-up logs, don't show the real limits next to them
     own = Path(projects) == paths.projects_dir()
     dashboard = Dashboard(db, projects, claude_file=paths.claude_file() if own else None)
     settings_path = Path(db).parent / "settings.json"
     window = None
+
+    def set_startup(on):
+        startup.set(on)
+        native.run_and_wait(lambda: icon.show(startup.on))
+
+    def leave():  # from the icon's menu
+        native.ending = True
+        native.form.Close()
+
+    def closing():
+        if startup.on and not native.ending:
+            native.form.Hide()
+            return False
+        icon.remove()
 
     def blur_changed():  # not on the window's thread, which has to answer the page
         threading.Thread(target=window.run_js, args=("blurChanged()",), daemon=True).start()
@@ -268,7 +316,7 @@ def open_window(db: Path, projects: Path):
     # The appearance goes along, so the page is right from the first frame.
     look = urlencode({**native.look, "blurred": int(native.blurred)})
     window = webview.create_window(
-        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(dashboard, native, settings_path),
+        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(dashboard, native, settings_path, set_startup, startup),
         width=WIDTH, height=HEIGHT, min_size=MIN_SIZE, transparent=True, frameless=True,
         easy_drag=False)
 
@@ -288,8 +336,22 @@ def open_window(db: Path, projects: Path):
 
     winforms.BrowserView.BrowserForm.update_title_bar_theme = update_theme
 
+    # pywebview shows a see-through window as soon as the page starts loading
+    show_first = edgechromium.EdgeChrome.on_navigation_start
+
+    def navigation_start(browser, sender, args):
+        if not tray:
+            show_first(browser, sender, args)
+
+    edgechromium.EdgeChrome.on_navigation_start = navigation_start
+
     def ready():
+        nonlocal icon
         native.attach(window.native)
+        icon = background.TrayIcon(native.open, leave)
+        icon.show(startup.on or tray)
+        if only:
+            only.on_show(lambda: native.run(native.open))
         window.native.webview.CoreWebView2InitializationCompleted += allow_drag
 
     def allow_drag(sender, args):  # makes "app-region: drag" work, a real title bar drag
@@ -297,4 +359,5 @@ def open_window(db: Path, projects: Path):
             sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
 
     window.events.before_show += ready
-    webview.start(gui="edgechromium")
+    window.events.closing += closing
+    webview.start(gui="edgechromium", icon=str(background.ICON))

@@ -1,0 +1,58 @@
+name: Windows
+
+on:
+  push:
+    branches: [main, "step-*"]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "receiver/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: write # adds the installer to a release when a version tag is pushed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt pyinstaller==6.22.3 pillow
+      - name: Test
+        run: python -m unittest discover -s tests -t .
+      - name: Build the program
+        run: >
+          pyinstaller packaging/start.py --name TokenDrawer --windowed --noconfirm --paths .
+          --icon tokendrawer/web/app.ico --add-data "tokendrawer/web;tokendrawer/web"
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y | Select-Object -Last 3
+          $version = python -c "import tokendrawer; print(tokendrawer.__version__)"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") { throw "The tag isn't v$version" }
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -Last 1
+          & $iscc.FullName "/DVersion=$version" /Q packaging\setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install and use it
+        run: python packaging/try_installer.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: TokenDrawer
+          path: |
+            dist/TokenDrawer-Setup.exe
+            dist/screenshots
+          retention-days: 7
+      - name: Add the installer to the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/TokenDrawer-Setup.exe --title "TokenDrawer ${{ github.ref_name }}" --generate-notes

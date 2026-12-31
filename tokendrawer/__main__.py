@@ -9,7 +9,7 @@ from . import paths, report, store
 from .reader import scan
 
 
-def open_dashboard(db: Path, projects: Path) -> int:
+def open_dashboard(db: Path, projects: Path, tray: bool) -> int:
     try:
         from .window import open_window  # only the dashboard needs pywebview
     except ModuleNotFoundError as e:
@@ -19,7 +19,7 @@ def open_dashboard(db: Path, projects: Path) -> int:
               "  python -m pip install -r requirements.txt\n"
               "The scan, report and compare commands work without it.", file=sys.stderr)
         return 1
-    open_window(db, projects)
+    open_window(db, projects, tray)
     return 0
 
 
@@ -31,6 +31,7 @@ def main(argv=None) -> int:
                    help="history database (default: %%LOCALAPPDATA%%\\TokenDrawer\\history.db)")
     p.add_argument("--projects", type=Path, default=paths.projects_dir(),
                    help="Claude Code projects folder (read only)")
+    p.add_argument("--tray", action="store_true", help="start the dashboard as an icon next to the clock")
     sub = p.add_subparsers(dest="cmd")
     sub.add_parser("scan", help="read new or changed log files into the database")
     r = sub.add_parser("report", help="scan, then print totals per project and session")
@@ -45,7 +46,7 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     cmd = args.cmd
     if cmd is None:
-        return open_dashboard(args.db, args.projects)
+        return open_dashboard(args.db, args.projects, args.tray)
     conn = store.connect(args.db)
     if cmd == "scan" or not getattr(args, "no_scan", False):
         st = scan(conn, args.projects)
