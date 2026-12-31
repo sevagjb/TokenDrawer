@@ -90,8 +90,8 @@ function draw() {
     const track = el('span', 'bar', bar);
     track.setAttribute('aria-hidden', 'true');
     const node = button(p.key, '', el('span', 'spread',
-      el('span', '', p.name, ...(p.where ? [el('span', 'where', p.where)] : [])), el('span', '', p.total)), track);
-    node.title = p.path;
+      el('span', '', p.name), ...(p.where ? [el('span', 'where', p.where)] : []), el('span', '', p.total)), track);
+    node.title = p.path || p.name;
     node.setAttribute('aria-pressed', p.on);
     node.onclick = () => pick({project: p.key});
     return node;
