@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TokenDrawer window test</title>
+<style>
+:root{color-scheme:light dark;--ink:#16202c;--muted:#3a4552;--line:rgba(22,32,44,.16);--track:rgba(22,32,44,.13);--on:rgba(255,255,255,.85);--edge:rgba(22,32,44,.25);--blue:#257de0;--bg:246,248,250;--alpha:.85}
+@media (prefers-color-scheme:dark){:root{--ink:#eef2f6;--muted:#b9c4cf;--line:rgba(238,242,246,.13);--track:rgba(238,242,246,.14);--on:rgba(238,242,246,.17);--edge:rgba(238,242,246,.22);--blue:#338ced;--bg:22,28,36}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{font:15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--ink)}
+#w{height:100%;display:flex;flex-direction:column;background:rgba(var(--bg),var(--alpha));overflow:hidden}
+body[data-corners=css]:not(.max) #w{border-radius:20px;border:1px solid var(--edge)}
+body[data-corners=region]:not(.max) #w{border-radius:20px}
+header{flex:none;height:44px;display:flex;app-region:drag}
+header h1{flex:1;margin:0;padding:12px 24px;font-size:15px;font-weight:600}
+header button{width:48px;border:0;background:transparent;color:inherit;app-region:no-drag}
+header button:hover{background:var(--track)}
+main{flex:1;min-height:0;overflow:auto;padding:12px 32px 28px;display:flex;flex-direction:column;gap:18px}
+h2{margin:0;font-size:40px;line-height:1.1}
+p{margin:0;max-width:62ch}.s{font-size:13px;color:var(--muted)}
+label{display:flex;justify-content:space-between;max-width:420px}
+input{width:100%;max-width:420px;height:28px;margin:0;accent-color:var(--blue)}
+.g{display:flex;gap:4px;padding:4px;border-radius:9px;background:var(--track);max-width:420px}
+.g button{flex:1;min-height:38px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-weight:600}
+.g button[aria-pressed=true]{background:var(--on)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.e{position:fixed;z-index:9}
+.max .e{display:none}
+</style>
+</head>
+<body>
+<div id="w">
+<header><h1>TokenDrawer window test</h1>
+<button type="button" id="min" aria-label="Minimize">&#x2013;</button>
+<button type="button" id="maxi" aria-label="Maximize">&#x25a1;</button>
+<button type="button" id="close" aria-label="Close">&#x2715;</button></header>
+<main>
+<h2>67.1M sample tokens</h2>
+<p>This is sample text to judge sharpness over the background. The quick brown fox jumps over the lazy dog. 0123456789</p>
+<p class="s">Small text, 13 px: Illegal lilies fill still hills. Theme now: <b id="theme"></b>, following Windows.</p>
+<label for="tr"><span>Transparency</span><span id="level"></span></label>
+<input id="tr" type="range" min="0" max="30" step="1" value="15">
+<div class="g" id="look" role="group" aria-label="Background">
+<button type="button" data-m="blur" data-c="dwm">Blur</button>
+<button type="button" data-m="clear" data-c="css">See-through</button>
+<button type="button" data-m="solid" data-c="css">Solid</button></div>
+<p class="s" id="note"></p>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id), root=document.documentElement, dark=matchMedia('(prefers-color-scheme:dark)');
+let look={material:'blur',corners:'dwm'};
+const notes={blur:'Windows blur, with Windows’ own corners.',clear:'See-through without blur, 20 px corners drawn by the page.',solid:'Solid, 20 px corners drawn by the page.'};
+function draw(){
+  document.body.dataset.corners=look.corners;
+  root.style.setProperty('--alpha',look.material==='solid'?1:1-$('tr').value/100);
+  $('level').textContent=$('tr').value+'%';
+  $('tr').disabled=look.material==='solid';
+  $('theme').textContent=dark.matches?'dark':'light';
+  $('note').textContent=look.corners==='region'?'Cut to 20 px by a window region.':notes[look.material];
+  for(const b of $('look').children)b.setAttribute('aria-pressed',b.dataset.m===look.material);
+}
+function setLook(material,corners){look={material,corners};draw();return pywebview.api.look(material,corners)}
+$('tr').oninput=draw;dark.onchange=draw;
+for(const b of $('look').children)b.onclick=()=>setLook(b.dataset.m,b.dataset.c);
+$('min').onclick=()=>pywebview.api.minimize();
+$('maxi').onclick=()=>pywebview.api.maximize();
+$('close').onclick=()=>pywebview.api.close();
+addEventListener('resize',()=>document.body.classList.toggle('max',outerWidth>=screen.availWidth&&outerHeight>=screen.availHeight-1));
+for(const [edge,css] of Object.entries({
+  top:'top:0;left:20px;right:20px;height:5px;cursor:ns-resize',bottom:'bottom:0;left:20px;right:20px;height:6px;cursor:ns-resize',
+  left:'left:0;top:20px;bottom:20px;width:6px;cursor:ew-resize',right:'right:0;top:20px;bottom:20px;width:6px;cursor:ew-resize',
+  'top-left':'top:0;left:0;width:14px;height:14px;cursor:nwse-resize','bottom-right':'bottom:0;right:0;width:16px;height:16px;cursor:nwse-resize',
+  'top-right':'top:0;right:0;width:8px;height:8px;cursor:nesw-resize','bottom-left':'bottom:0;left:0;width:16px;height:16px;cursor:nesw-resize'})){
+  const d=document.createElement('div');d.className='e';d.style.cssText=css+';app-region:no-drag';
+  d.onpointerdown=e=>{if(e.button===0){e.preventDefault();pywebview.api.resize(edge)}};
+  document.body.append(d);
+}
+addEventListener('pywebviewready',async()=>{look=await pywebview.api.state();draw()});
+draw();
+</script>
+</body>
+</html>
