@@ -23,7 +23,7 @@ a{color:#1b64be}a:hover{color:#0f4a96}
 <div style="position: relative; width: 1400px; height: 1180px; box-sizing: border-box; padding: 60px 80px; overflow: hidden; background: linear-gradient(#5b86a8, #d9a98a 62%, #7a5a63)">
 <svg aria-hidden="true" width="1400" height="1180" viewBox="0 0 1400 1180" style="position: absolute; left: 0; top: 0"><circle cx="1090" cy="420" r="120" fill="#f6dcb8"></circle><path d="M0 700 L260 480 L470 660 L760 400 L1050 680 L1230 560 L1400 690 L1400 1180 L0 1180 Z" fill="#6b6f8c"></path><path d="M0 860 L220 720 L520 880 L820 690 L1120 880 L1400 760 L1400 1180 L0 1180 Z" fill="#454f70"></path><path d="M0 1010 L340 900 L700 1020 L1040 890 L1400 1000 L1400 1180 L0 1180 Z" fill="#2a3350"></path></svg>
 
-<div class="w" data-theme="{{theme}}" style="position: relative; width: 1240px; height: 1060px; box-sizing: border-box; border-radius: 20px; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(10,16,28,.42); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.4; display: flex; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px)">
+<div class="w" data-theme="{{theme}}" style="position: relative; width: 1240px; height: 1060px; box-sizing: border-box; border-radius: {{radius}}; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(10,16,28,.42); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.4; display: flex; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px)">
 
 <nav aria-label="Projects and appearance" style="flex: none; width: 272px; box-sizing: border-box; background: {{bgSide}}; padding: 22px 16px 16px; display: flex; flex-direction: column; gap: 4px">
 <h1 style="margin: 0 12px 20px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 22px">TokenDrawer</h1>
@@ -130,7 +130,7 @@ a{color:#1b64be}a:hover{color:#0f4a96}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"windowsTheme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1400,"height":1180}}'>
 class Component extends DCLogic {
-constructor(props) { super(props); this.state = { mode: 'windows', level: 15, period: 'd30', project: 'All projects', day: null, open: false }; }
+constructor(props) { super(props); this.state = { mode: 'windows', level: 0, period: 'd30', project: 'All projects', day: null, open: false }; }
 componentWillUnmount() { clearTimeout(this.timer); }
 renderVals() {
 const st = this.state;
@@ -160,7 +160,7 @@ days.push({ n, aria: text, fade: n >= cur[2] ? 1 : 0.3, show: () => this.setStat
 parts: parts.map((x, i) => ({ color: color[x[0]], h: (x[1] / 30 * 150) + 'px', r: i === 0 ? '4px 4px 0 0' : '0' })) });
 }
 const on = 'var(--on)';
-return { theme, open: st.open, turn: st.open ? 'rotate(180deg)' : 'none', panelBg: st.open ? 'var(--track)' : 'transparent',
+return { theme, radius: st.level > 0 ? '8px' : '20px', open: st.open, turn: st.open ? 'rotate(180deg)' : 'none', panelBg: st.open ? 'var(--track)' : 'transparent',
 toggle: () => { clearTimeout(this.timer); this.setState({ open: !st.open }); },
 keep: () => clearTimeout(this.timer),
 foldSoon: () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.setState({ open: false }), 800); },

@@ -11,11 +11,15 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 
 ## Appearance
 
-- Corners: 20 px, set by the app. If Windows can't do this cleanly, use the Windows 11 standard and say so.
+- Background and corners follow the transparency slider, as tested in `docs/WINDOW-TEST.md`:
+  - 0% (default): solid background, 20 px corners.
+  - 5 to 30%: Windows blur, with Windows' own corners (about 8 px).
+  - Moving the slider to or from 0 switches while the window is open. There is no separate button for it.
+- Don't offer see-through without blur. Text is too hard to read.
 - **Appearance** is a folded row at the bottom left. Clicking it opens the theme and transparency settings. It folds again on a second click, or 0.8 seconds after the pointer leaves it.
 - Theme: Windows (default), Light, Dark. "Windows" follows the system setting while the app runs.
-- Transparency: 0 to 30%, 15% by default. Only the background is see-through, never the text.
-- If transparency isn't reliable, ship a solid background, hide the slider and leave it for later.
+- Transparency: 0 to 30% in steps of 5. Only the background is see-through, never the text.
+- If Windows' "Transparency effects" is off or blur fails, stay solid with 20 px corners.
 - Both settings are remembered.
 
 ## Data rules

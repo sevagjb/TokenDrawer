@@ -21,7 +21,7 @@ Claude Code writes one JSONL file per session under `%USERPROFILE%\.claude\proje
 |---|---|---|
 | 1. Check the logs | Inspect real session files and write `docs/LOG-FORMAT.md` | We know which fields hold tokens, model, project, title, date and subagents |
 | 2. Reader and history | Read all logs into SQLite, counting each response once | Totals match `ccusage` for the same dates, or the difference is explained |
-| 3a. Window test | Test 20 px corners and a see-through background in a small empty window, on the real PC | We know what works, with screenshots |
+| 3a. Window test | Test 20 px corners and a see-through background in a small empty window, on the real PC | Done: see `docs/WINDOW-TEST.md` |
 | 3b. Dashboard | Build `docs/DESIGN.md` | It matches the design, and the heaviest session can be found in a few clicks |
 | 4. Limits | 5-hour and weekly percentages | They match `/usage` |
 | 5. Windows app | An `.exe` with automatic refresh | It runs without a terminal |
