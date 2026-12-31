@@ -12,11 +12,12 @@ and times are used.
 
 import json
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 MAX_SIZE = 100_000_000
 FULL, CLOSE = 100, 80
+OLD = timedelta(minutes=15)  # the plugin checks every 5 minutes
 PRODUCTS = (("claude_code", "Code"), ("chat", "Chat"))
 
 
@@ -148,6 +149,21 @@ def view(found, now: datetime) -> dict:
     parts = [_meter(n, limits[n], "", now) for n in [*models[:2], *(p for p in products if p in limits)]]
     return {"main": main, "parts": parts[:4],
             "text": f"Limits last checked {_when(found['checked'], now)}"}
+
+
+def card(found, now: datetime, fable: bool) -> dict:
+    """What the desktop widget shows: always the same meters, so it keeps its size."""
+    limits = found["limits"] if found else {}
+    names = ["5-hour", "Weekly", *(name for _, name in PRODUCTS), *(["Fable"] if fable else [])]
+    meters = [_meter(name, limits.get(name), "Not reported", now) for name in names]
+    old = bool(found) and now - found["checked"] > OLD
+    if not found:
+        lines = ["No limits yet", "They come from Ulanzi Studio"]
+    elif old:
+        lines = [f"Last checked {_when(found['checked'], now)}", "Open Ulanzi Studio to update"]
+    else:
+        lines = [f"{m['name']} {m['text'][0].lower()}{m['text'][1:]}" if m["text"] else "" for m in meters[:2]]
+    return {"meters": meters, "lines": lines, "old": old}
 
 
 def _meter(name, limit, missing, now) -> dict:

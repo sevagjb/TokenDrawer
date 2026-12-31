@@ -12,6 +12,7 @@ Windows 11. Download `TokenDrawer-Setup.exe` from the repository's Releases page
 
 - To update, open the newer installer. Your history and settings stay.
 - **Settings**, **Start with Windows** opens TokenDrawer as an icon next to the clock. Closing the window then keeps it there. To stop it, right-click the icon and choose **Exit**.
+- **Settings**, **Show widget on the desktop** shows your plan limits in a small floating card. Drag it where you want, right-click it for its options, or double-click it to open TokenDrawer.
 - Uninstalling keeps the history in `%LOCALAPPDATA%\TokenDrawer`. Delete that folder to remove it too.
 
 ## Run from source
@@ -38,7 +39,7 @@ python -m unittest discover -s tests -t .
 
 The history database is `%LOCALAPPDATA%\TokenDrawer\history.db`. It keeps
 sessions after Claude Code deletes their logs. Theme and transparency are in
-`settings.json` in the same folder.
+`settings.json` in the same folder, and the widget's place and options in `widget.json`.
 
 To try the dashboard with made-up data:
 

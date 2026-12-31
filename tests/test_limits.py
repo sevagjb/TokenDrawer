@@ -126,6 +126,24 @@ class LimitsTest(unittest.TestCase):
             self.assertEqual(share(-5, 22), "60%")
             self.assertEqual(share(5, 333), "100%")
 
+    def test_the_widget_card(self):
+        c = limits.card(limits.parse(state()), NOW, fable=False)
+        self.assertEqual([(m["name"], m["value"]) for m in c["meters"]],
+                         [("5-hour", "42%"), ("Weekly", "60%"), ("Code", "54%"), ("Chat", "6%")])
+        self.assertEqual(c["lines"], ["5-hour resets at 15:00", "Weekly resets Sun at 12:00"])
+        self.assertFalse(c["old"])
+        self.assertEqual(limits.card(limits.parse(state()), NOW, fable=True)["meters"][4]["value"], "12%")
+
+    def test_the_widget_card_with_old_or_no_numbers(self):
+        c = limits.card(limits.parse(state()), NOW + timedelta(minutes=16), fable=False)
+        self.assertTrue(c["old"])
+        self.assertEqual(c["lines"], ["Last checked at 12:00", "Open Ulanzi Studio to update"])
+        c = limits.card(None, NOW, fable=True)
+        self.assertEqual([m["value"] for m in c["meters"]], ["–%"] * 5)
+        self.assertEqual((c["lines"][0], c["old"]), ("No limits yet", False))
+        c = limits.card(limits.parse(state(limits=None, seven_day_breakdown=None)), NOW, fable=False)
+        self.assertEqual([m["value"] for m in c["meters"]], ["41%", "60%", "–%", "–%"])
+
     def test_where_the_file_is(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/x"}):
             self.assertEqual(paths.claude_file(), Path("/x/.claude.json"))

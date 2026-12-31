@@ -188,10 +188,14 @@ $('level').oninput = () => setLook({level: Number($('level').value)});
 systemDark.onchange = drawLook;
 
 function drawStartup(on) {
-  $('startup-line').hidden = $('startup-text').hidden = on === null;
+  $('startup-line').hidden = on === null;
   $('startup').checked = Boolean(on);
 }
 $('startup').onchange = async () => drawStartup(await pywebview.api.set_startup($('startup').checked));
+
+// Also called by Python when the widget is shown or hidden from its own menu
+function drawWidget(on) { $('widget').checked = on; }
+$('widget').onchange = () => pywebview.api.set_widget($('widget').checked);
 
 /* ---- Add from Claude ---- */
 
@@ -292,6 +296,7 @@ drawLook();
 checkMaximized();
 addEventListener('pywebviewready', async () => {
   drawStartup(await pywebview.api.startup());
+  drawWidget(await pywebview.api.widget());
   await pywebview.api.load();
   await update();
   refresh();

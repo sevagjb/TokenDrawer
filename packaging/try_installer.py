@@ -3,6 +3,7 @@ it writes made-up logs into the Claude folder and installs and removes the progr
 """
 
 import ctypes
+import json
 import os
 import subprocess
 import sys
@@ -31,15 +32,52 @@ EXE = APP / "TokenDrawer.exe"
 SETUP = ROOT / "dist" / "TokenDrawer-Setup.exe"
 SHOTS = ROOT / "dist" / "screenshots"
 SHOTS.mkdir(parents=True, exist_ok=True)
+WIDGET = "TokenDrawer limits"
+WIDGET_FILE = paths.default_db_path().parent / "widget.json"
 SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
-def window():
-    return user32.FindWindowW(None, "TokenDrawer")
+def window(title="TokenDrawer"):
+    return user32.FindWindowW(None, title)
 
 
-def visible():
-    return bool(window() and user32.IsWindowVisible(window()))
+def visible(title="TokenDrawer"):
+    return bool(window(title) and user32.IsWindowVisible(window(title)))
+
+
+def widget():
+    return visible(WIDGET)
+
+
+def place(title):
+    rect = wintypes.RECT()
+    user32.GetWindowRect(window(title), ctypes.byref(rect))
+    return rect.left, rect.top, rect.right, rect.bottom
+
+
+def widget_painted():
+    """The background, the text and the orange bar of a limit above 80%, in light or dark."""
+    image = ImageGrab.grab(place(WIDGET)).convert("RGB")
+    counts = {color: n for n, color in image.getcolors(image.width * image.height)}
+    widget_painted.last = f"{image.size} {sorted(counts.items(), key=lambda c: -c[1])[:5]}"
+    return any(counts.get(back, 0) > 10000 and counts.get(text, 0) > 100 and counts.get(bar, 0) > 200
+               for back, text, bar in (((246, 248, 250), (22, 32, 44), (180, 95, 6)),
+                                       ((18, 24, 31), (238, 242, 246), (240, 160, 64))))
+
+
+def mouse(flags, x, y):
+    user32.SetCursorPos(x, y)
+    user32.mouse_event(flags, 0, 0, 0, 0)
+    time.sleep(0.15)
+
+
+def share_limits():
+    """What the Ulanzi Deck plugin writes, checked just now."""
+    now = time.time()
+    part = {"reset": now + 4 * 86400}
+    (paths.default_db_path().parent / "limits.json").write_text(json.dumps({"checked": now, "limits": {
+        "five_hour": {"percent": 42, "reset": now + 7200}, "seven_day": {"percent": 83, **part},
+        "seven_day_by_claude_code": {"percent": 61, **part}, "seven_day_by_chat": {"percent": 22, **part}}}))
 
 
 def check(what, test, seconds=40):
@@ -90,7 +128,6 @@ def start(*args):
 
 
 made_up_logs.write_all(paths.projects_dir(), date.today())
-import json  # noqa: E402
 paths.claude_file().write_text(json.dumps(test_limits.state()), encoding="utf-8")
 startup = background.Startup(program=str(EXE))
 
@@ -125,11 +162,78 @@ start()
 check("and it opens again", visible)
 drawn("4-again")
 
+close()
+check("the window is hidden again", lambda: not visible())
+startup.set(False)
+start()
+check("the window opens before the widget test", visible)
+close()
+check("closing ends the program without the widget", lambda: app.poll() is not None)
+
+# The widget
+share_limits()
+WIDGET_FILE.write_text(json.dumps({"on": True}))
+app = start()
+check("the widget shows", widget)
+check("and the window too", visible)
+close()
+check("closing the window keeps the widget", lambda: not visible() and widget())
+assert app.poll() is None
+try:
+    check("the widget is drawn", widget_painted)
+finally:
+    print("     ", getattr(widget_painted, "last", ""), flush=True)
+shot("5-widget")
+style = user32.GetWindowLongW(window(WIDGET), -20)
+assert style & 0x80 and style & 0x8 and not style & 0x40000, f"not in the taskbar and on top: {style:x}"
+left, top, right, bottom = place(WIDGET)
+x, y = (left + right) // 2, bottom - 20
+mouse(2, x, y)  # left button down
+for step in range(1, 21):
+    mouse(1, x - 15 * step, y + 10 * step)
+mouse(4, x - 300, y + 200)
+check("the widget can be dragged", lambda: abs(place(WIDGET)[0] - (left - 300)) < 40 and abs(place(WIDGET)[1] - (top + 200)) < 40)
+check("its place is remembered", lambda: json.loads(WIDGET_FILE.read_text()).get("x") == place(WIDGET)[0])
+mouse(8, x - 300, y + 200)
+mouse(16, x - 300, y + 200)
+time.sleep(1)
+shot("6-widget-menu")
+user32.keybd_event(0x1B, 0, 0, 0)
+user32.keybd_event(0x1B, 0, 2, 0)
+full = subprocess.Popen([sys.executable, "-c", "import tkinter; t = tkinter.Tk(); t.attributes('-fullscreen', True);"
+                         "t.after(500, t.focus_force); t.after(12000, t.destroy); t.mainloop()"])
+check("the widget hides for a full-screen window", lambda: not widget(), 10)
+full.wait()
+user32.SetForegroundWindow(user32.FindWindowW("Progman", None))
+check("and comes back after it", widget)
+user32.PostMessageW(window(WIDGET), 0x10, 0, 0)
+check("closing the widget hides it", lambda: not widget())
+check("and turns it off", lambda: json.loads(WIDGET_FILE.read_text())["on"] is False)
+assert app.poll() is None
+start()
+check("the window opens without the widget", visible)
+close()
+check("closing the window now ends the program", lambda: app.poll() is not None)
+
+(paths.default_db_path().parent / "settings.json").write_text(json.dumps({"theme": "dark", "level": 15}))
+WIDGET_FILE.write_text(json.dumps({"on": True, "fable": True, "x": 9000, "y": 100}))
+startup.set(True)
+app = start("--tray")
+check("the widget comes back with Windows", widget)
+time.sleep(5)
+assert not visible(), "tray start must only show the widget"
+assert place(WIDGET)[2] <= user32.GetSystemMetrics(0), "must be moved back onto the screen"
+shot("7-widget-blur")
+start()
+check("the window opens next to it", visible)
+
 subprocess.run([SETUP, *SILENT], check=True)
 check("an update closes the running program", lambda: app.poll() is not None)
 app = start()
 check("window opens after the update", visible)
-drawn("5-updated")
+check("the widget is there after the update", widget)
+time.sleep(3)
+shot("8-updated")
 subprocess.run(["taskkill", "/f", "/im", "TokenDrawer.exe"], check=True)
 subprocess.run([next(APP.glob("unins*.exe")), *SILENT], check=True)
 check("uninstalled", lambda: not EXE.exists())
