@@ -25,6 +25,7 @@ class SessionTotals:
     side_model_tokens: int = 0      # cost-state models not in the logs (title generation)
     derived_from: str = ""
     relocated_cwd: str = ""
+    has_title: bool = True          # False: title is the start of the session ID
 
     @property
     def main_total(self) -> int:
@@ -49,8 +50,11 @@ class SessionTotals:
         return max(0, self.cost_state_tokens - self.total)
 
 
+TITLE_FIELDS = ("custom_title", "ai_title", "agent_name")
+
+
 def title_of(row) -> str:
-    for k in ("custom_title", "ai_title", "agent_name"):
+    for k in TITLE_FIELDS:
         if row[k]:
             return row[k]
     return row["session_id"][:8]
@@ -64,7 +68,8 @@ def load_sessions(conn) -> list:
             project=row["cwd"] or row["project_folder"] or "(unknown)",
             entrypoint=row["entrypoint"] or "", first_ts=row["first_ts"] or "",
             last_ts=row["last_ts"] or "", derived_from=row["derived_from"] or "",
-            relocated_cwd=row["relocated_cwd"] or "")
+            relocated_cwd=row["relocated_cwd"] or "",
+            has_title=any(row[k] for k in TITLE_FIELDS))
     models = {}
     sums = ", ".join(f"SUM({f}) AS {f}" for f in FIELDS)
     for r in conn.execute(f"SELECT session_id, source, model, COUNT(*) AS n, MIN(ts_utc) AS t0,"

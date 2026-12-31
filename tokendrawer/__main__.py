@@ -1,4 +1,4 @@
-"""Command line: python -m tokendrawer [scan|report|compare]."""
+"""Command line: python -m tokendrawer [scan|report|compare]. Without a command: the dashboard."""
 
 import argparse
 import json
@@ -9,9 +9,24 @@ from . import paths, report, store
 from .reader import scan
 
 
+def open_dashboard(db: Path, projects: Path) -> int:
+    try:
+        from .window import open_window  # only the dashboard needs pywebview
+    except ModuleNotFoundError as e:
+        if e.name != "webview":
+            raise
+        print("The dashboard needs pywebview. Install it with:\n"
+              "  python -m pip install -r requirements.txt\n"
+              "The scan, report and compare commands work without it.", file=sys.stderr)
+        return 1
+    open_window(db, projects)
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="tokendrawer",
-                                description="Claude Code token usage per project and session.")
+                                description="Claude Code token usage per project and session."
+                                            " Without a command, opens the dashboard.")
     p.add_argument("--db", type=Path, default=paths.default_db_path(),
                    help="history database (default: %%LOCALAPPDATA%%\\TokenDrawer\\history.db)")
     p.add_argument("--projects", type=Path, default=paths.projects_dir(),
@@ -28,8 +43,10 @@ def main(argv=None) -> int:
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    cmd = args.cmd
+    if cmd is None:
+        return open_dashboard(args.db, args.projects)
     conn = store.connect(args.db)
-    cmd = args.cmd or "report"
     if cmd == "scan" or not getattr(args, "no_scan", False):
         st = scan(conn, args.projects)
         print(f"Scanned {args.projects}: {st.files_read} of {st.files_seen} files read,"

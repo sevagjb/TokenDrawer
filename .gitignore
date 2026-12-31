@@ -7,6 +7,8 @@
 .credentials.json
 ccusage*.txt
 
+demo/
+
 # Python
 __pycache__/
 *.py[cod]

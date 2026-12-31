@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Own files only. pywebview needs unsafe-eval to pass data to the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; font-src 'self'">
+<title>TokenDrawer</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="window">
+<nav aria-label="Projects and appearance">
+<h1>TokenDrawer</h1>
+<div id="projects"></div>
+<div id="automatic" hidden>
+<div class="spread strong"><span>Automatic</span><span id="automatic-total"></span></div>
+<div class="small" id="automatic-text"></div>
+</div>
+<div id="appearance">
+<div id="look" hidden>
+<div class="group" id="themes" role="group" aria-label="Theme">
+<button type="button" data-theme="windows">Windows</button>
+<button type="button" data-theme="light">Light</button>
+<button type="button" data-theme="dark">Dark</button>
+</div>
+<label class="spread" for="level"><span>Transparency</span><span id="level-text"></span></label>
+<input id="level" type="range" min="0" max="30" step="5">
+<div class="small" id="no-blur" hidden>Transparency effects are off or not available in Windows.</div>
+</div>
+<button type="button" id="fold" aria-expanded="false" aria-controls="look"><span>Appearance</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
+</div>
+</nav>
+<main>
+<div id="titlebar">
+<button type="button" id="minimize" aria-label="Minimize"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+<button type="button" id="maximize" aria-label="Maximize"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></svg></button>
+<button type="button" id="close" aria-label="Close"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+</div>
+<div id="content">
+<div class="group" id="periods" role="group" aria-label="Period">
+<button type="button" data-period="today">Today</button>
+<button type="button" data-period="d7">7 days</button>
+<button type="button" data-period="d30">30 days</button>
+<button type="button" data-period="all">All</button>
+</div>
+<p id="notice" role="status" hidden></p>
+<div id="summary" class="numbers">
+<div>
+<h2 id="heading"></h2>
+<div id="total"></div>
+<div id="sub"></div>
+</div>
+<div id="limits">
+<div><div class="spread strong"><span>5-hour limit</span><span>–%</span></div><div class="track"></div><div class="small">Added in step 4</div></div>
+<div><div class="spread strong"><span>Weekly limit</span><span>–%</span></div><div class="track"></div><div class="small">Added in step 4</div></div>
+</div>
+</div>
+<section id="chart" class="numbers" aria-label="Tokens per day">
+<div class="spread"><h3>Tokens per day, last 14 days</h3><div id="readout" aria-live="polite"></div></div>
+<div id="plot">
+<div id="axis" aria-hidden="true"></div>
+<div><div id="days"></div><div id="day-labels" aria-hidden="true"></div></div>
+</div>
+</section>
+<section id="sessions" class="numbers" aria-label="Sessions">
+<h3>Sessions, largest first</h3>
+<table>
+<thead><tr><th scope="col">Session</th><th scope="col">Started</th><th scope="col">Responses</th><th scope="col" title="Tokens Claude Code counted for the whole session, but didn't write to its logs">Not in logs</th><th scope="col">Tokens</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</section>
+<div id="message" role="status" hidden><h3 id="message-title"></h3><p id="message-text"></p></div>
+<p id="note">Counts Claude Code on this PC. Chats in the Claude app, cloud sessions and other computers are not included.</p>
+</div>
+</main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -5,9 +5,10 @@ import io
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -271,15 +272,29 @@ class ReaderTest(unittest.TestCase):
         cc = self.tmp / "ccusage.json"
         cc.write_text(json.dumps({"session": []}), encoding="utf-8")
         base = ["--db", str(self.tmp / "cli" / "history.db"), "--projects", str(self.projects)]
-        for cmd in ([], ["scan"], ["report"], ["report", "--no-scan"],
+        for cmd in (["scan"], ["report"], ["report", "--no-scan"],
                     ["report", "--automated"], ["compare", str(cc)]):
             with self.subTest(cmd=cmd):
                 out = io.StringIO()
                 with redirect_stdout(out):
                     self.assertEqual(main(base + cmd), 0)
                 self.assertTrue(out.getvalue())
-                if not cmd or cmd[0] == "report":
+                if cmd[0] == "report":
                     self.assertIn("demo-app", out.getvalue())
+
+    def test_no_command_opens_the_dashboard(self):
+        db = self.tmp / "cli" / "history.db"
+        with mock.patch("tokendrawer.__main__.open_dashboard", return_value=0) as opened:
+            self.assertEqual(main(["--db", str(db), "--projects", str(self.projects)]), 0)
+        opened.assert_called_once_with(db, self.projects)
+
+    def test_dashboard_without_pywebview_says_what_to_install(self):
+        err = io.StringIO()
+        with mock.patch.dict("sys.modules", {"webview": None, "tokendrawer.window": None}), \
+                redirect_stderr(err):
+            sys.modules.pop("tokendrawer.window")
+            self.assertEqual(main(["--db", str(self.tmp / "x.db")]), 1)
+        self.assertIn("pip install -r requirements.txt", err.getvalue())
 
     def test_compare_with_ccusage(self):
         write(self.proj / f"{SID}.jsonl", [assistant("msg_1", "req_1", ts="2020-01-01T00:00:00Z")])

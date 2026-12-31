@@ -1,0 +1,276 @@
+"""The dashboard window: blur, corners, and what the page can ask for.
+
+The native code comes from the window test (docs/WINDOW-TEST.md).
+"""
+
+import ctypes
+import os
+import threading
+import winreg
+from ctypes import wintypes
+from pathlib import Path
+from urllib.parse import urlencode
+
+import webview
+
+from . import settings
+from .dashboard import Dashboard
+
+TITLE = "TokenDrawer"
+PAGE = Path(__file__).parent / "web" / "index.html"
+WIDTH, HEIGHT = 1240, 1000
+MIN_SIZE = (900, 600)
+
+# The page only uses its own files. This also keeps the browser engine itself offline.
+BROWSER_ARGUMENTS = ("--disable-background-networking --disable-component-update --disable-sync"
+                     " --disable-domain-reliability --no-pings"
+                     ' --host-resolver-rules="MAP * ~NOTFOUND"')
+
+user32 = ctypes.WinDLL("user32")
+gdi32 = ctypes.WinDLL("gdi32")
+dwm = ctypes.WinDLL("dwmapi")
+comctl = ctypes.WinDLL("comctl32")
+
+LRESULT = ctypes.c_ssize_t
+SUBCLASSPROC = ctypes.WINFUNCTYPE(
+    LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+    ctypes.c_size_t, ctypes.c_size_t)
+
+
+class BlurBehind(ctypes.Structure):
+    _fields_ = [("flags", wintypes.DWORD), ("enable", wintypes.BOOL),
+                ("region", wintypes.HRGN), ("on_max", wintypes.BOOL)]
+
+
+class MonitorInfo(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT),
+                ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+
+
+comctl.SetWindowSubclass.argtypes = [wintypes.HWND, SUBCLASSPROC, ctypes.c_size_t, ctypes.c_size_t]
+comctl.DefSubclassProc.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+comctl.DefSubclassProc.restype = LRESULT
+user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.DefWindowProcW.restype = LRESULT
+user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
+user32.IsZoomed.argtypes = [wintypes.HWND]
+user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+user32.MonitorFromWindow.restype = wintypes.HMONITOR
+user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MonitorInfo)]
+gdi32.CreateRectRgn.restype = wintypes.HRGN
+gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+dwm.DwmEnableBlurBehindWindow.argtypes = [wintypes.HWND, ctypes.c_void_p]
+
+WM_SIZE, WM_NCCALCSIZE, WM_NCPAINT, WM_NCACTIVATE, WM_NCLBUTTONDOWN = 0x05, 0x83, 0x85, 0x86, 0xA1
+WM_DRAWCAPTION, WM_DRAWFRAME = 0xAE, 0xAF  # undocumented, sent by the theme engine
+WS_VISIBLE = 0x10000000
+FRAME_STYLES = 0x00CF0000  # title bar, system menu, sizing border, minimize and maximize
+HIT = {"left": 10, "right": 11, "top": 12, "top-left": 13, "top-right": 14,
+       "bottom": 15, "bottom-left": 16, "bottom-right": 17}
+# DwmSetWindowAttribute
+FRAME, DARK, CORNERS, BORDER, BACKDROP = 2, 20, 33, 34, 38
+
+
+def set_attribute(hwnd, attribute, value) -> bool:
+    value = ctypes.c_uint(value)
+    return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(value), 4) == 0
+
+
+def transparency_effects() -> bool:
+    """Windows' own "Transparency effects" setting."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            return winreg.QueryValueEx(key, "EnableTransparency")[0] != 0
+    except OSError:
+        return True
+
+
+class NativeWindow:
+    """Owns the native side. attach, apply and _message run on the window's own thread."""
+
+    def __init__(self, look: dict, on_blur_change):
+        self.look = look
+        self.on_blur_change = on_blur_change  # called when Windows turns blur on or off
+        self.blurred = look["level"] > 0 and transparency_effects()
+        self.form = None
+        self.hwnd = None
+        self.minimized = False
+        self._proc = SUBCLASSPROC(self._message)  # must stay referenced
+
+    def attach(self, form):
+        self.form = form
+        self.hwnd = form.Handle.ToInt32()
+        from System.Drawing import Color
+        form.BackColor = Color.Black  # plain black is what DWM treats as see-through
+        form.webview.AllowExternalDrop = False  # a dropped file would replace the page
+        # pywebview thinks the window is frameless, so it does no frame arithmetic of its own.
+        # Windows gets the real styles, for snapping, animations and the taskbar menu.
+        user32.SetWindowLongW(self.hwnd, -16, user32.GetWindowLongW(self.hwnd, -16) | FRAME_STYLES)
+        comctl.SetWindowSubclass(self.hwnd, self._proc, 1, 0)
+        self.apply()
+        self._place()
+
+    def _place(self):
+        """Center on the screen, no larger than fits. Also makes Windows drop the frame."""
+        info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+        user32.GetMonitorInfoW(user32.MonitorFromWindow(self.hwnd, 2), ctypes.byref(info))
+        area, scale = info.work, user32.GetDpiForWindow(self.hwnd) / 96
+        margin = round(24 * scale)
+        width = min(round(WIDTH * scale), area.right - area.left - margin)
+        height = min(round(HEIGHT * scale), area.bottom - area.top - margin)
+        user32.SetWindowPos(self.hwnd, None, (area.left + area.right - width) // 2,
+                            (area.top + area.bottom - height) // 2, width, height, 0x34)
+
+    def apply(self):
+        """Set theme, blur and corners. Falls back to solid when blur isn't available."""
+        hwnd, theme = self.hwnd, self.look["theme"]
+        dark = self.form.is_dark_theme() if theme == "windows" else theme == "dark"
+        set_attribute(hwnd, DARK, 1 if dark else 0)
+        # An empty blur region means: use the window's own alpha, pixel by pixel
+        region = gdi32.CreateRectRgn(0, 0, -1, -1)
+        dwm.DwmEnableBlurBehindWindow(hwnd, ctypes.byref(BlurBehind(3, True, region, False)))
+        gdi32.DeleteObject(region)
+        blur = self.look["level"] > 0 and transparency_effects() and set_attribute(hwnd, BACKDROP, 3)
+        if not blur:
+            set_attribute(hwnd, BACKDROP, 1)
+        set_attribute(hwnd, CORNERS, 2 if blur else 1)  # Windows' rounding, or drawn by the page
+        set_attribute(hwnd, BORDER, 0xFFFFFFFF if blur else 0xFFFFFFFE)
+        set_attribute(hwnd, FRAME, 2 if blur else 1)  # Windows' frame and shadow
+        self.blurred = blur
+
+    def theme_changed(self):
+        """pywebview resets the backdrop when a Windows setting changes, so set ours again."""
+        if self.hwnd:
+            before = self.blurred
+            self.apply()
+            if self.blurred != before:
+                self.on_blur_change()
+
+    def run(self, action):
+        from System import Action
+        self.form.BeginInvoke(Action(action))
+
+    def run_and_wait(self, action):
+        from System import Action
+        self.form.Invoke(Action(action))
+
+    def _show_page(self):
+        """A see-through WebView2 stays invisible after a restore until it is hidden and shown."""
+        self.form.webview.Visible = False
+        self.form.webview.Visible = True
+
+    def _message(self, hwnd, message, wparam, lparam, _id, _data):
+        if message == WM_NCCALCSIZE and wparam:
+            if user32.IsZoomed(hwnd):  # a maximized window hangs over the screen edge
+                edge = user32.GetSystemMetrics(32) + user32.GetSystemMetrics(92)
+                rect = wintypes.RECT.from_address(lparam)
+                rect.left += edge
+                rect.top += edge
+                rect.right -= edge
+                rect.bottom -= edge
+            return 0
+        if message in (WM_DRAWCAPTION, WM_DRAWFRAME) or (message == WM_NCPAINT and not self.blurred):
+            return 0  # otherwise an old-style frame shows through
+        if message == WM_NCACTIVATE:
+            # Always say "active", to keep the blur when another window has focus. Not marked
+            # as visible during the call, or Windows draws an old-style title bar.
+            style = user32.GetWindowLongW(hwnd, -16)
+            user32.SetWindowLongW(hwnd, -16, style & ~WS_VISIBLE)
+            result = user32.DefWindowProcW(hwnd, message, 1, -1)
+            user32.SetWindowLongW(hwnd, -16, style)
+            return result
+        result = comctl.DefSubclassProc(hwnd, message, wparam, lparam)
+        if message == WM_SIZE:
+            if wparam == 1:  # minimized
+                self.minimized = True
+            elif self.minimized:
+                self.minimized = False
+                self.run(self._show_page)
+        return result
+
+
+class Api:
+    """Called from the page. Every call runs in its own thread, so the window never waits."""
+
+    def __init__(self, dashboard: Dashboard, native: NativeWindow, settings_path: Path):
+        self._dashboard = dashboard
+        self._native = native
+        self._settings_path = settings_path
+        self._look_lock = threading.Lock()
+
+    def load(self):
+        self._dashboard.load()
+
+    def refresh(self):
+        self._dashboard.refresh()
+
+    def view(self, period, project):
+        return self._dashboard.view(period, project)
+
+    def look(self, theme, level):
+        """Apply and remember the appearance. Returns whether the window is blurred."""
+        with self._look_lock:
+            self._native.look = settings.clean(theme, level)
+            self._native.run_and_wait(self._native.apply)
+            settings.save(self._settings_path, self._native.look)
+            return self._native.blurred
+
+    def blurred(self):
+        return self._native.blurred
+
+    def resize(self, edge):
+        def start():
+            user32.ReleaseCapture()
+            user32.SendMessageW(self._native.hwnd, WM_NCLBUTTONDOWN, HIT[edge], 0)
+        self._native.run(start)
+
+    def minimize(self):
+        self._native.run(lambda: user32.ShowWindow(self._native.hwnd, 6))
+
+    def maximize(self):
+        self._native.run(lambda: user32.ShowWindow(
+            self._native.hwnd, 9 if user32.IsZoomed(self._native.hwnd) else 3))
+
+    def close(self):
+        self._native.run(lambda: self._native.form.Close())
+
+
+def open_window(db: Path, projects: Path):
+    settings_path = Path(db).parent / "settings.json"
+    window = None
+
+    def blur_changed():  # not on the window's thread, which has to answer the page
+        threading.Thread(target=window.run_js, args=("blurChanged()",), daemon=True).start()
+
+    native = NativeWindow(settings.load(settings_path), blur_changed)
+    # A file address, because pywebview starts a local web server for a plain path.
+    # The appearance goes along, so the page is right from the first frame.
+    look = urlencode({**native.look, "blurred": int(native.blurred)})
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = BROWSER_ARGUMENTS
+    window = webview.create_window(
+        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(Dashboard(db, projects), native, settings_path),
+        width=WIDTH, height=HEIGHT, min_size=MIN_SIZE, transparent=True, frameless=True,
+        easy_drag=False)
+
+    from webview.platforms import winforms
+    original = winforms.BrowserView.BrowserForm.update_title_bar_theme
+
+    def update_theme(form):
+        original(form)
+        native.theme_changed()
+
+    winforms.BrowserView.BrowserForm.update_title_bar_theme = update_theme
+
+    def ready():
+        native.attach(window.native)
+        window.native.webview.CoreWebView2InitializationCompleted += allow_drag
+
+    def allow_drag(sender, args):  # makes "app-region: drag" work, a real title bar drag
+        if args.IsSuccess:
+            sender.CoreWebView2.Settings.IsNonClientRegionSupportEnabled = True
+
+    window.events.before_show += ready
+    webview.start(gui="edgechromium")
