@@ -24,7 +24,7 @@ Claude Code writes one JSONL file per session under `%USERPROFILE%\.claude\proje
 | 3a. Window test | Test 20 px corners and a see-through background in a small empty window, on the real PC | Done: see `docs/WINDOW-TEST.md` |
 | 3b. Dashboard | Build `docs/DESIGN.md` | It matches the design, and the heaviest session can be found in a few clicks |
 | 3c. Cloud | Pasted project reports, and counts from the own receiver | A cloud project shows next to the PC projects, and nothing counts twice |
-| 4. Limits | 5-hour, weekly, Fable, Code and Chat, from the file Claude Code keeps (`.claude.json`, read only) | They match `/usage` |
+| 4. Limits | 5-hour, weekly, Fable, Code and Chat, from the Ulanzi Deck plugin or Claude Code's own file | They match `/usage` |
 | 5. Windows app | An installer, a tray icon and starting with Windows | It runs without a terminal |
 | 6. Later | A "tokens today" button on the Ulanzi Deck | It shows the same number as the app |
 

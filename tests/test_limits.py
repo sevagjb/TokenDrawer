@@ -89,13 +89,42 @@ class LimitsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / ".claude.json"
             dash = Dashboard(Path(tmp) / "h.db", Path(tmp), lambda: date(2026, 12, 30), file)
-            self.assertIn("hasn't saved", dash.view("d30", "")["limits"]["text"])
+            self.assertIn("No limits found", dash.view("d30", "")["limits"]["text"])
             file.write_text(json.dumps(state(five_hour={"utilization": 7}, limits=None)), encoding="utf-8")
             before = file.read_bytes()
             self.assertEqual(dash.view("d30", "")["limits"]["main"][0]["value"], "7%")
             self.assertEqual(file.read_bytes(), before)
             file.write_text('{"half', encoding="utf-8")  # while Claude Code writes it
             self.assertEqual(dash.view("d30", "")["limits"]["main"][0]["value"], "7%")
+
+    def test_from_the_ulanzi_plugin(self):
+        week = int(WEEK.timestamp())
+        data = {"version": 1, "checked": int(NOW.timestamp()), "limits": {
+            "five_hour": {"percent": 42.0, "reset": int(FIVE.timestamp()), "name": None},
+            "seven_day": {"percent": 56.99999999999999, "reset": week, "name": None},
+            "seven_day_fable": {"percent": 12, "reset": week, "name": "Fable"},
+            "seven_day_opus": {"percent": 3, "reset": week, "name": None},
+            "seven_day_by_claude_code": {"percent": 54, "reset": week, "name": "Claude Code"},
+            "seven_day_by_chat": {"percent": 0, "reset": week, "name": None},
+            "seven_day_by_cowork": {"percent": 9, "reset": week, "name": "Cowork"}}}
+        v = limits.view(limits.parse_shared(data), NOW)
+        self.assertEqual({m["name"]: m["value"] for m in v["main"] + v["parts"]},
+                         {"5-hour": "42%", "Weekly": "57%", "Fable": "12%", "Code": "54%", "Chat": "0%"})
+        for bad in (None, [], {}, {"checked": "x", "limits": {}}, {"checked": 1, "limits": {"five_hour": 5}}):
+            self.assertIsNone(limits.parse_shared(bad))
+
+    def test_the_newest_source_is_used(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dash = Dashboard(tmp / "h.db", tmp, lambda: date(2026, 12, 30), tmp / ".claude.json")
+            def share(minutes, percent):
+                (tmp / "limits.json").write_text(json.dumps(
+                    {"checked": NOW.timestamp() + minutes * 60, "limits": {"seven_day": {"percent": percent}}}))
+                return dash.view("d30", "")["limits"]["main"][1]["value"]
+            self.assertEqual(share(-5, 1), "1%")  # without Claude Code's own
+            (tmp / ".claude.json").write_text(json.dumps(state(limits=None, seven_day={"utilization": 60})))
+            self.assertEqual(share(-5, 22), "60%")
+            self.assertEqual(share(5, 333), "100%")
 
     def test_where_the_file_is(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/x"}):

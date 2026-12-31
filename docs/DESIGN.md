@@ -7,7 +7,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 - **Left:** "All projects", then each project with its tokens and a share bar. The list scrolls when there are many projects. Automatic sessions sit below it in their own block and are not included in the totals above.
 - **Top:** Today, 7 days, 30 days, All. They change the totals, projects and sessions. In the chart, days outside the period fade.
 - **Main:** total, 5-hour and weekly limits, tokens per day for the last 14 days, then the sessions, largest first.
-- **Limits:** 5-hour and Weekly with their reset times, and smaller below them Fable, Code and Chat, which are part of the weekly limit. Orange from 80%, red at 100%. Below that, when Claude Code last checked them.
+- **Limits:** 5-hour and Weekly with their reset times, and smaller below them Fable, Code and Chat, which are part of the weekly limit. Orange from 80%, red at 100%. Below that, when they were last checked.
 
 ## Appearance
 

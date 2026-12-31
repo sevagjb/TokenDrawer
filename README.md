@@ -86,11 +86,12 @@ GitHub builds the installer on every change, installs it on a test computer and 
 
 ## Plan limits
 
-Claude Code saves the last limits it received in its own file, `%USERPROFILE%\.claude.json`. TokenDrawer reads the percentages and times from it, and nothing else. It doesn't use your Claude login and doesn't ask a server, so it costs no tokens.
+TokenDrawer reads the limits from files on this PC and uses the newest numbers. It doesn't use your Claude login and doesn't ask a server, so it costs no tokens.
 
-- The numbers are as fresh as Claude Code's last check. The time is shown below them. To update them, open Claude Code and run `/usage`.
-- After a limit resets, TokenDrawer shows "–%" until Claude Code has checked again.
-- The file's format isn't documented. If Claude Code changes it, the limits can disappear until TokenDrawer is updated.
+- **From the Ulanzi Deck plugin:** the [sevagjb/ulanzideck_claude](https://github.com/sevagjb/ulanzideck_claude) version checks the limits every 5 minutes and writes the percentages to `%LOCALAPPDATA%\TokenDrawer\limits.json`. Ulanzi Studio must be running with at least one usage button. Pressing a usage button updates them right away.
+- **From Claude Code:** on some PCs it keeps the last limits it received in `%USERPROFILE%\.claude.json`. That format isn't documented.
+
+The time of the last check is shown below the limits. After a limit resets, TokenDrawer shows "–%" until there is a newer check.
 
 ## Privacy
 

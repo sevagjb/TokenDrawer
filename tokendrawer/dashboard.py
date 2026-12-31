@@ -384,7 +384,10 @@ class Dashboard:
 
     def __init__(self, db: Path, projects: Path, today=date.today, claude_file: Path = None):
         self.db, self.projects, self.today = Path(db), Path(projects), today
-        self._limits = limits.Limits(claude_file) if claude_file else None
+        self._limits = []
+        if claude_file:
+            self._limits = [limits.Limits(claude_file),
+                            limits.Limits(self.db.parent / "limits.json", limits.parse_shared)]
         self.snapshot = None
         self.scanned = False
         self.error = None     # why the last scan failed
@@ -548,7 +551,7 @@ class Dashboard:
         snap = self.snapshot
         view = {"period": period, "project": project, "empty": True, "notice": None,
                 "automatic": None, "note": "Normal chats are not included.",
-                "limits": limits.view(self._limits and self._limits.read(), datetime.now().astimezone())}
+                "limits": limits.view(limits.newest(*self._limits), datetime.now().astimezone())}
         if snap and snap.automatic_count:
             view["automatic"] = {"total": short(snap.automatic_tokens),
                                  "tokens": snap.automatic_tokens,

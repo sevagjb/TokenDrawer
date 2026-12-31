@@ -1,8 +1,13 @@
 """The plan limits: 5-hour, weekly, and the weekly parts such as Fable, Code and Chat.
 
-Claude Code keeps the last limits it received in its own file, .claude.json. This only
-reads that file: it uses no login and asks no server. The format isn't documented, so
-anything unexpected is left out. Only percentages and times are used.
+They come from files on this PC, whichever is newer:
+- limits.json next to the history database, written every few minutes by the Ulanzi Deck
+  plugin (sevagjb/ulanzideck_claude).
+- .claude.json, where Claude Code can keep the last limits it received. Its format isn't
+  documented, and not every PC has them there.
+
+This uses no login and asks no server. Anything unexpected is left out. Only percentages
+and times are used.
 """
 
 import json
@@ -78,11 +83,45 @@ def parse(data) -> dict | None:
     return {"checked": checked, "limits": limits} if limits else None
 
 
-class Limits:
-    """Reads the file again only when it changed."""
+def parse_shared(data) -> dict | None:
+    """The same as parse, for the plugin's limits.json."""
+    data = _dict(data)
+    entries = _dict(data.get("limits"))
+    try:
+        checked = datetime.fromtimestamp(data["checked"], timezone.utc)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+    names = {"five_hour": "5-hour", "seven_day": "Weekly",
+             **{f"seven_day_by_{key}": name for key, name in PRODUCTS}}
+    limits = {}
+    for key, entry in entries.items():
+        entry = _dict(entry)
+        name = names.get(key)
+        if not name and not key.startswith("seven_day_by_"):
+            name = entry.get("name")  # a model
+        percent = _number(entry.get("percent"))
+        if not isinstance(name, str) or not name or percent is None:
+            continue
+        try:
+            reset = datetime.fromtimestamp(entry["reset"], timezone.utc)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError):
+            reset = None
+        limits[name[:30]] = (percent, reset)
+    return {"checked": checked, "limits": limits} if limits else None
 
-    def __init__(self, path: Path):
+
+def newest(*sources):
+    """The limits from the source that was checked last."""
+    found = [f for f in (s.read() for s in sources) if f]
+    return max(found, key=lambda f: f["checked"], default=None)
+
+
+class Limits:
+    """One file, read again only when it changed."""
+
+    def __init__(self, path: Path, parse=parse):
         self.path = Path(path)
+        self._parse = parse
         self._seen = self._last = None
 
     def read(self):
@@ -90,7 +129,7 @@ class Limits:
             stat = self.path.stat()
             seen = (stat.st_mtime_ns, stat.st_size)
             if seen != self._seen and stat.st_size <= MAX_SIZE:
-                self._last = parse(json.loads(self.path.read_text(encoding="utf-8")))
+                self._last = self._parse(json.loads(self.path.read_text(encoding="utf-8")))
                 self._seen = seen
         except (OSError, ValueError, RecursionError):
             pass  # missing, or being written right now: keep the last numbers
@@ -101,14 +140,14 @@ def view(found, now: datetime) -> dict:
     """What the page shows. now has a time zone."""
     if not found:
         return {"main": [_meter("5-hour", None, "", now), _meter("Weekly", None, "", now)], "parts": [],
-                "text": "Claude Code hasn't saved your limits on this PC yet."}
+                "text": "No limits found on this PC yet."}
     limits = found["limits"]
     main = [_meter(name, limits.get(name), "Not reported", now) for name in ("5-hour", "Weekly")]
     products = [name for _, name in PRODUCTS]
     models = sorted(n for n in limits if n not in ("5-hour", "Weekly", *products))
     parts = [_meter(n, limits[n], "", now) for n in [*models[:2], *(p for p in products if p in limits)]]
     return {"main": main, "parts": parts[:4],
-            "text": f"Limits as Claude Code last saw them, {_when(found['checked'], now)}"}
+            "text": f"Limits last checked {_when(found['checked'], now)}"}
 
 
 def _meter(name, limit, missing, now) -> dict:
