@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TokenDrawer final, Windows in dark mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1b64be}a:hover{color:#0f4a96}
+.w{--ink:#16202c;--muted:#3a4552;--line:rgba(22,32,44,.16);--axis:rgba(22,32,44,.42);--track:rgba(22,32,44,.13);--on:rgba(255,255,255,.85);--edge:rgba(22,32,44,.25);--blue:#257de0;--orange:#f47230;--aqua:#00b894;--other:#6d7985}
+.w[data-theme="dark"]{--ink:#eef2f6;--muted:#b9c4cf;--line:rgba(238,242,246,.13);--axis:rgba(238,242,246,.4);--track:rgba(238,242,246,.14);--on:rgba(238,242,246,.17);--edge:rgba(238,242,246,.22);--blue:#338ced;--orange:#e76624;--aqua:#00a888;--other:#8d99a6}
+.w button{font:inherit;color:inherit}
+.w button:focus-visible,.w input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1400px; height: 1180px; box-sizing: border-box; padding: 60px 80px; overflow: hidden; background: linear-gradient(#5b86a8, #d9a98a 62%, #7a5a63)">
+<svg aria-hidden="true" width="1400" height="1180" viewBox="0 0 1400 1180" style="position: absolute; left: 0; top: 0"><circle cx="1090" cy="420" r="120" fill="#f6dcb8"></circle><path d="M0 700 L260 480 L470 660 L760 400 L1050 680 L1230 560 L1400 690 L1400 1180 L0 1180 Z" fill="#6b6f8c"></path><path d="M0 860 L220 720 L520 880 L820 690 L1120 880 L1400 760 L1400 1180 L0 1180 Z" fill="#454f70"></path><path d="M0 1010 L340 900 L700 1020 L1040 890 L1400 1000 L1400 1180 L0 1180 Z" fill="#2a3350"></path></svg>
+
+<div class="w" data-theme="{{theme}}" style="position: relative; width: 1240px; height: 1060px; box-sizing: border-box; border-radius: 20px; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 24px 60px rgba(10,16,28,.42); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.4; display: flex; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px)">
+
+<nav aria-label="Projects and appearance" style="flex: none; width: 272px; box-sizing: border-box; background: {{bgSide}}; padding: 22px 16px 16px; display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0 12px 20px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 22px">TokenDrawer</h1>
+<div style="flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{nav}}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="flex: none; width: 100%; min-height: 62px; padding: 10px 12px; border: 0; border-radius: 8px; cursor: pointer; text-align: left; background: {{p.bg}}">
+<span style="display: flex; justify-content: space-between; gap: 12px; font-weight: 600"><span>{{p.name}}</span><span style="font-variant-numeric: tabular-nums">{{p.total}}</span></span>
+<span aria-hidden="true" style="display: block; margin-top: 9px; height: 6px; border-radius: 3px; background: var(--track)"><span style="display: block; height: 6px; border-radius: 3px; width: {{p.w}}; background: {{p.color}}"></span></span>
+</button>
+</sc-for>
+</div>
+<div style="flex: none; margin: 12px 12px 0; padding-top: 16px; border-top: 1px solid var(--line)">
+<div style="display: flex; justify-content: space-between; font-weight: 600"><span>Automatic</span><span>2.4M</span></div>
+<div style="margin-top: 2px; font-size: 13px; color: var(--muted)">99 login renewals, all dates. Not included above.</div>
+</div>
+
+<div onMouseEnter="{{keep}}" onMouseLeave="{{foldSoon}}" style="flex: none; margin-top: auto; border-radius: 12px; background: {{panelBg}}">
+<sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+<div id="look" style="padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 10px">
+<div role="group" aria-label="Theme" style="display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: var(--track)">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button type="button" onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="flex: 1 1 auto; min-height: 38px; padding: 0 8px; border: 0; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; background: {{m.bg}}">{{m.label}}</button></sc-for>
+</div>
+<label for="tr" style="display: flex; justify-content: space-between; margin-top: 6px"><span>Transparency</span><span style="font-variant-numeric: tabular-nums">{{level}}%</span></label>
+<input id="tr" type="range" min="0" max="30" step="5" value="{{level}}" onChange="{{setLevel}}" style="width: 100%; height: 28px; margin: 0; accent-color: var(--blue); cursor: pointer">
+</div>
+</sc-if>
+<button type="button" onClick="{{toggle}}" aria-expanded="{{open}}" aria-controls="look" style="width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-weight: 500"><span>Appearance</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="transform: {{turn}}"><path d="M4 10l4-4 4 4"></path></svg></button>
+</div>
+</nav>
+
+<main style="flex: 1; min-width: 0; box-sizing: border-box; background: {{bgMain}}; display: flex; flex-direction: column">
+<div style="flex: none; height: 44px; display: flex; justify-content: flex-end">
+<button type="button" aria-label="Minimize" style="width: 48px; border: 0; background: transparent"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1 6h10"></path></svg></button>
+<button type="button" aria-label="Maximize" style="width: 48px; border: 0; background: transparent"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"></rect></svg></button>
+<button type="button" aria-label="Close" style="width: 48px; border: 0; background: transparent"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; padding: 4px 32px 24px; display: flex; flex-direction: column; gap: 24px">
+
+<div role="group" aria-label="Period" style="display: flex; gap: 4px; padding: 4px; border-radius: 9px; background: var(--track)">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="4"><button type="button" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="flex: 1; min-height: 44px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 600; background: {{p.bg}}">{{p.label}}</button></sc-for>
+</div>
+
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+<div>
+<h2 style="margin: 0; font-size: 16px; font-weight: 500; color: var(--muted)">{{heading}}</h2>
+<div style="margin-top: 6px; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 58px; line-height: 1; letter-spacing: -0.02em">{{total}}</div>
+<div style="margin-top: 8px; color: var(--muted)">{{sub}}</div>
+</div>
+<div style="display: flex; gap: 28px">
+<div style="width: 156px"><div style="display: flex; justify-content: space-between; font-weight: 600"><span>5-hour limit</span><span>–%</span></div><div style="margin-top: 8px; height: 8px; border-radius: 4px; background: var(--track)"></div><div style="margin-top: 6px; font-size: 13px; color: var(--muted)">Added in step 4</div></div>
+<div style="width: 156px"><div style="display: flex; justify-content: space-between; font-weight: 600"><span>Weekly limit</span><span>–%</span></div><div style="margin-top: 8px; height: 8px; border-radius: 4px; background: var(--track)"></div><div style="margin-top: 6px; font-size: 13px; color: var(--muted)">Added in step 4</div></div>
+</div>
+</div>
+
+<section aria-label="Tokens per day">
+<div style="display: flex; justify-content: space-between; gap: 24px">
+<h3 style="margin: 0; font-size: 16px; font-weight: 600">Tokens per day, last 14 days</h3>
+<div aria-live="polite" style="color: var(--muted)">{{readout}}</div>
+</div>
+<div style="display: flex; gap: 12px; margin-top: 14px">
+<div aria-hidden="true" style="width: 34px; height: 150px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 12px; line-height: 1; color: var(--muted)"><span>30M</span><span>20M</span><span>10M</span><span>0</span></div>
+<div style="flex: 1; min-width: 0">
+<div style="height: 150px; display: flex; align-items: stretch; background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50px / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 100px / 100% 1px no-repeat; border-bottom: 1px solid var(--axis)">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+<button type="button" aria-label="{{d.aria}}" onMouseEnter="{{d.show}}" onFocus="{{d.show}}" onMouseLeave="{{hide}}" onBlur="{{hide}}" style="flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; cursor: default; opacity: {{d.fade}}; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px">
+<sc-for list="{{d.parts}}" as="s" hint-placeholder-count="1"><span style="display: block; width: 24px; height: {{s.h}}; background: {{s.color}}; border-radius: {{s.r}}"></span></sc-for>
+</button>
+</sc-for>
+</div>
+<div aria-hidden="true" style="display: flex; margin-top: 7px; font-size: 12px; color: var(--muted)"><sc-for list="{{days}}" as="d" hint-placeholder-count="14"><span style="flex: 1; min-width: 0; text-align: center">{{d.n}}</span></sc-for></div>
+</div>
+</div>
+</section>
+
+<section aria-label="Sessions" style="min-height: 0; overflow-y: auto">
+<h3 style="margin: 0 0 4px; font-size: 16px; font-weight: 600">Sessions, largest first</h3>
+<table class="t" style="width: 100%; font-variant-numeric: tabular-nums">
+<thead><tr>
+<th scope="col" style="width: 44%; padding: 8px 12px 8px 0; text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--axis)">Session</th>
+<th scope="col" style="width: 13%; padding: 8px 12px; text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--axis)">Started</th>
+<th scope="col" style="width: 13%; padding: 8px 12px; text-align: right; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--axis)">Responses</th>
+<th scope="col" style="width: 15%; padding: 8px 12px; text-align: right; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--axis)">Not in logs</th>
+<th scope="col" style="width: 15%; padding: 8px 0 8px 12px; text-align: right; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--axis)">Tokens</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{sessions}}" as="s" hint-placeholder-count="6">
+<tr>
+<th scope="row" style="padding: 7px 12px 7px 0; text-align: left; font-weight: 500; border-bottom: 1px solid var(--line)"><span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 3px; background: {{s.color}}"></span><span>{{s.title}}<span style="display: block; font-size: 13px; font-weight: 400; color: var(--muted)">{{s.project}}</span></span></span></th>
+<td style="padding: 7px 12px; border-bottom: 1px solid var(--line)">{{s.date}}</td>
+<td style="padding: 7px 12px; text-align: right; border-bottom: 1px solid var(--line)">{{s.resp}}</td>
+<td style="padding: 7px 12px; text-align: right; color: var(--muted); border-bottom: 1px solid var(--line)">{{s.gap}}</td>
+<td style="padding: 7px 0 7px 12px; text-align: right; font-weight: 600; border-bottom: 1px solid var(--line)">{{s.tokens}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+
+<p style="margin: auto 0 0; font-size: 13px; color: var(--muted)">Counts Claude Code on this PC. Chats in the Claude app, cloud sessions and other computers are not included.</p>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"windowsTheme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1400,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { mode: 'windows', level: 15, period: 'd30', project: 'All projects', day: null, open: false }; }
+componentWillUnmount() { clearTimeout(this.timer); }
+renderVals() {
+const st = this.state;
+const theme = st.mode === 'windows' ? (this.props.windowsTheme ?? 'dark') : st.mode;
+const a = 1 - st.level / 100, dark = theme === 'dark';
+const S = [
+['Demo shop','Redesign the home page',24,'24 Dec',94,24.51,'–'],
+['Recipe app','Set up the project',20,'20 Dec',127,23.06,'2.69M'],
+['Demo shop','Untitled session, 22 Dec',22,'22 Dec',75,15.87,'–'],
+['Demo shop','Naming rules',20,'20 Dec',17,2.31,'960k'],
+['Notes app','Add search',31,'31 Dec',25,2.13,'220k'],
+['Notes app','Fix login bug',31,'31 Dec',22,1.73,'199k'],
+['Other','Quick question',-1,'14 Oct',6,0.42,'76k']
+];
+const color = { 'Demo shop': 'var(--blue)', 'Recipe app': 'var(--orange)', 'Notes app': 'var(--aqua)', Other: 'var(--other)', 'All projects': 'var(--muted)' };
+const P = [['today','Today',31,'today'],['d7','7 days',25,'last 7 days'],['d30','30 days',2,'last 30 days'],['all','All',-9,'since 14 October']];
+const cur = P.find((p) => p[0] === st.period), inP = S.filter((s) => s[2] >= cur[2]);
+const sum = (x) => x.reduce((t, s) => t + s[5], 0), f = (n) => n.toFixed(1) + 'M', all = sum(inP);
+const of = (n) => n === 'All projects' ? inP : inP.filter((s) => s[0] === n);
+const name = of(st.project).length ? st.project : 'All projects', list = of(name);
+const names = ['Demo shop','Recipe app','Notes app','Other'].filter((n) => of(n).length);
+const days = [];
+for (let n = 18; n <= 31; n++) {
+const parts = ['Notes app','Recipe app','Demo shop'].map((k) => [k, sum(S.filter((s) => s[2] === n && s[0] === k && (name === 'All projects' || name === k)))]).filter((x) => x[1] > 0);
+const text = n + ' Dec: ' + (parts.length ? parts.map((x) => x[0] + ' ' + f(x[1])).join(', ') : 'nothing recorded');
+days.push({ n, aria: text, fade: n >= cur[2] ? 1 : 0.3, show: () => this.setState({ day: text }),
+parts: parts.map((x, i) => ({ color: color[x[0]], h: (x[1] / 30 * 150) + 'px', r: i === 0 ? '4px 4px 0 0' : '0' })) });
+}
+const on = 'var(--on)';
+return { theme, open: st.open, turn: st.open ? 'rotate(180deg)' : 'none', panelBg: st.open ? 'var(--track)' : 'transparent',
+toggle: () => { clearTimeout(this.timer); this.setState({ open: !st.open }); },
+keep: () => clearTimeout(this.timer),
+foldSoon: () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.setState({ open: false }), 800); },
+level: st.level, setLevel: (e) => this.setState({ level: Number(e.target.value) }),
+bgMain: dark ? `rgba(18,24,31,${a})` : `rgba(246,248,250,${a})`, bgSide: dark ? `rgba(29,38,48,${a})` : `rgba(226,232,238,${a})`,
+modes: [['windows','Windows'],['light','Light'],['dark','Dark']].map((m) => ({ label: m[1], on: m[0] === st.mode, bg: m[0] === st.mode ? on : 'transparent', pick: () => this.setState({ mode: m[0] }) })),
+periods: P.map((p) => ({ label: p[1], on: p === cur, bg: p === cur ? on : 'transparent', pick: () => this.setState({ period: p[0] }) })),
+nav: ['All projects', ...names].map((n) => ({ name: n, total: f(sum(of(n))), w: (sum(of(n)) / all * 100) + '%', color: color[n], on: n === name, bg: n === name ? on : 'transparent', pick: () => this.setState({ project: n }) })),
+heading: name + ', ' + cur[3], total: f(sum(list)), days, hide: () => this.setState({ day: null }), readout: st.day || 'Point at a day for details',
+sub: list.length + (list.length === 1 ? ' session' : ' sessions') + (name === 'All projects' ? '' : ', ' + Math.round(sum(list) / all * 100) + '% of your tokens'),
+sessions: list.map((s) => ({ color: color[s[0]], project: s[0], title: s[1], date: s[3], resp: s[4], tokens: s[5].toFixed(2) + 'M', gap: s[6] })) };
+}
+}
+</script>
+</body>
+</html>
