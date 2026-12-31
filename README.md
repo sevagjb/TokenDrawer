@@ -54,7 +54,9 @@ Totals are shown two ways: **total** includes conversation compaction calls,
 
 TokenDrawer reads Claude Code's local logs and never changes them. It saves token counts, dates, models, and project and session names. It never saves conversations.
 
-The dashboard works offline: no network requests, no telemetry, and the fonts are included.
+The dashboard works offline, and the fonts are included. TokenDrawer itself makes no network requests and has no telemetry.
+
+The window uses Microsoft Edge WebView2, a part of Windows. TokenDrawer blocks web addresses in it, but WebView2 sometimes still connects to a Microsoft server on its own. No setting was found that stops this. A firewall rule can.
 
 ## What it can't show
 

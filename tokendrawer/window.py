@@ -20,7 +20,8 @@ PAGE = Path(__file__).parent / "web" / "index.html"
 WIDTH, HEIGHT = 1240, 1000
 MIN_SIZE = (900, 600)
 
-# The page only uses its own files. This also keeps the browser engine itself offline.
+# The page only uses its own files. This also blocks lookups by the browser engine. Its
+# Microsoft account part has its own networking and can still connect (see README).
 BROWSER_ARGUMENTS = (" --disable-background-networking --disable-component-update --disable-sync"
                      " --disable-domain-reliability --no-pings"
                      ' --host-resolver-rules="MAP * ~NOTFOUND"')
