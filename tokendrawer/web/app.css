@@ -29,13 +29,13 @@ h3{font-size:16px;font-weight:600}
 /* Left */
 nav{flex:none;width:272px;padding:0 16px 16px;display:flex;flex-direction:column;gap:4px;background:rgba(var(--side),var(--alpha))}
 h1{flex:none;margin:0 -16px;padding:22px 28px 20px;font:600 22px/1.4 "Space Grotesk",Inter,sans-serif;app-region:drag}
-#projects{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-right:-14px;padding-right:4px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--axis) transparent}
-#projects button{flex:none;width:100%;min-height:62px;padding:10px 12px;border-radius:8px;text-align:left}
+#projects{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-right:-14px;padding-right:4px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--axis) transparent}
+#projects button{flex:none;width:100%;min-height:52px;padding:7px 12px;border-radius:8px;text-align:left}
 #projects button:focus-visible{outline-offset:-3px}
 #projects button[aria-pressed=true]{background:var(--on)}
 #projects .spread{font-weight:600}
 #projects .spread span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#projects .bar{display:block;margin-top:9px;height:6px;border-radius:3px;background:var(--track)}
+#projects .bar{display:block;margin-top:8px;height:6px;border-radius:3px;background:var(--track)}
 #projects .bar span{display:block;height:6px;border-radius:3px}
 #projects .spread{gap:8px;align-items:baseline}
 #projects .spread span:last-child{margin-left:auto}

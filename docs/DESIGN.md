@@ -28,6 +28,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 - With cloud usage, projects show PC, Cloud or PC + Cloud, and the line below the total splits the two.
 - Report numbers without dates only count in All. The other periods say how much that is.
 - The four largest projects have a color. The fourth is yellow.
+- Projects in the list are 54 px apart, so more of them fit.
 
 ## Data rules
 
