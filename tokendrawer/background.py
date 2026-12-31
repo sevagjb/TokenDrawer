@@ -73,13 +73,18 @@ class Startup:
 class TrayIcon:
     """Every method runs on the window's own thread."""
 
-    def __init__(self, on_open, on_exit):
+    def __init__(self, on_open, on_exit, widget):
         import System.Windows.Forms as WinForms
         from System.Drawing import Icon
         self._menu = WinForms.ContextMenuStrip()
-        for text, action in (("Open TokenDrawer", on_open), ("Exit", on_exit)):
+        def toggle():
+            widget.set(on=not widget.on)
+        for text, action in (("Open TokenDrawer", on_open), ("Show widget", toggle), ("Exit", on_exit)):
             item = self._menu.Items.Add(text)
             item.Click += lambda sender, args, action=action: action()
+        def opening(sender, args):
+            self._menu.Items[1].Checked = widget.on
+        self._menu.Opening += opening
         self._icon = WinForms.NotifyIcon()
         self._icon.Icon = Icon(str(ICON))
         self._icon.Text = NAME

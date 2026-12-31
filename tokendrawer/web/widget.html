@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Own files only. pywebview needs unsafe-eval to pass data to the page. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; font-src 'self'">
+<title>TokenDrawer limits</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="widget.css">
+</head>
+<body>
+<main id="window" aria-label="Plan limits">
+<div id="meters"></div>
+<div id="lines"><div></div><div></div></div>
+</main>
+<script src="widget.js"></script>
+</body>
+</html>

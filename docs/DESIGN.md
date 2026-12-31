@@ -17,11 +17,21 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
   - 5 to 30%: Windows blur, with Windows' own corners (about 8 px).
   - Moving the slider to or from 0 switches while the window is open. There is no separate button for it.
 - Don't offer see-through without blur. Text is too hard to read.
-- **Settings** is a folded row at the bottom left, with the appearance and, in the installed program, **Start with Windows**. Clicking it opens the theme and transparency settings. It folds again on a second click, or 0.8 seconds after the pointer leaves it.
+- **Settings** is a folded row at the bottom left, with the appearance, **Show widget on the desktop** and, in the installed program, **Start with Windows**. Clicking it opens the theme and transparency settings. It folds again on a second click, or 0.8 seconds after the pointer leaves it.
 - Theme: Windows (default), Light, Dark. "Windows" follows the system setting while the app runs.
 - Transparency: 0 to 30% in steps of 5. Only the background is see-through, never the text.
 - If Windows' "Transparency effects" is off or blur fails, stay solid with 20 px corners.
 - Both settings are remembered.
+
+## Desktop widget
+
+- One card of 290 x 176 px with 5-hour, Weekly, Code and Chat, then the two reset times. **Show Fable** adds a fifth meter below (228 px high).
+- Same theme, transparency and corners as the window. Same limit colors: orange from 80%, red at 100%.
+- When the last check is more than 15 minutes ago, the numbers and bars are grey and the text says when that was.
+- It floats above other windows, but not above a full-screen one on the same screen. It isn't in the taskbar.
+- Drag it anywhere. Its place is remembered, and it always opens completely on a screen. The first time it opens at the top right.
+- Double-click opens TokenDrawer. Right-click: Keep on top, Show Fable, Open TokenDrawer, Hide widget.
+- It is off by default. **Show widget** is in Settings and in the menu of the icon next to the clock. While it is on, closing the window keeps TokenDrawer running.
 
 ## Cloud (step 3c)
 

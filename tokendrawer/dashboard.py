@@ -396,6 +396,10 @@ class Dashboard:
         self._lock = threading.Lock()
         self._receiver_lock = threading.Lock()
 
+    def limits_card(self, fable: bool) -> dict:
+        """The limits for the desktop widget."""
+        return limits.card(limits.newest(*self._limits), datetime.now().astimezone(), fable)
+
     def load(self):
         """Read the database without scanning."""
         with self._lock:

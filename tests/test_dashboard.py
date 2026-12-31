@@ -234,6 +234,22 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(short_date("2026-01-02", TODAY), "2 Jan")
         self.assertEqual(short_date("2025-12-31", TODAY), "31 Dec 2025")
 
+    def test_widget_settings(self):
+        path = self.tmp / "widget.json"
+        self.assertEqual(settings.load_widget(path), settings.WIDGET)
+        saved = {"on": True, "top": False, "fable": True, "x": -1200, "y": 40}
+        settings.save(path, saved)
+        self.assertEqual(settings.load_widget(path), saved)
+        for text in ("[]", "5", "{", '{"on": 1, "x": 5}', '{"x": true, "y": 5}'):
+            path.write_text(text)
+            self.assertEqual(settings.load_widget(path), settings.WIDGET)
+
+    def test_the_widget_stays_on_the_screen(self):
+        screen = (0, 0, 1920, 1040)
+        self.assertEqual(settings.keep_inside(100, 200, 290, 176, screen), (100, 200))
+        self.assertEqual(settings.keep_inside(-1200, 40, 290, 176, screen), (0, 40))
+        self.assertEqual(settings.keep_inside(1900, 1030, 290, 176, screen), (1630, 864))
+
     def test_settings_are_remembered_and_checked(self):
         path = self.tmp / "new" / "settings.json"
         self.assertEqual(settings.load(path), {"theme": "windows", "level": 0})

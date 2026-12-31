@@ -67,6 +67,7 @@ WM_QUERYENDSESSION = 0x11
 WM_SIZE, WM_NCCALCSIZE, WM_NCPAINT, WM_NCACTIVATE, WM_NCLBUTTONDOWN = 0x05, 0x83, 0x85, 0x86, 0xA1
 WM_DRAWCAPTION, WM_DRAWFRAME = 0xAE, 0xAF  # undocumented, sent by the theme engine
 WS_VISIBLE = 0x10000000
+NO_ORDER, NO_ACTIVATE, FRAME_CHANGED = 4, 0x10, 0x20  # SetWindowPos
 FRAME_STYLES = 0x00CF0000  # title bar, system menu, sizing border, minimize and maximize
 HIT = {"left": 10, "right": 11, "top": 12, "top-left": 13, "top-right": 14,
        "bottom": 15, "bottom-left": 16, "bottom-right": 17}
@@ -79,6 +80,12 @@ def set_attribute(hwnd, attribute, value) -> bool:
     return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(value), 4) == 0
 
 
+def monitor_info(monitor) -> MonitorInfo:
+    info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+    user32.GetMonitorInfoW(monitor, ctypes.byref(info))
+    return info
+
+
 def transparency_effects() -> bool:
     """Windows' own "Transparency effects" setting."""
     try:
@@ -89,8 +96,15 @@ def transparency_effects() -> bool:
         return True
 
 
+def run_js_soon(window, script):
+    """Not on the window's thread, which has to answer the page."""
+    threading.Thread(target=window.run_js, args=(script,), daemon=True).start()
+
+
 class NativeWindow:
     """Owns the native side. attach, apply and _message run on the window's own thread."""
+
+    styles = FRAME_STYLES
 
     def __init__(self, look: dict, on_blur_change):
         self.look = look
@@ -110,21 +124,21 @@ class NativeWindow:
         form.webview.AllowExternalDrop = False  # a dropped file would replace the page
         # pywebview thinks the window is frameless, so it does no frame arithmetic of its own.
         # Windows gets the real styles, for snapping, animations and the taskbar menu.
-        user32.SetWindowLongW(self.hwnd, -16, user32.GetWindowLongW(self.hwnd, -16) | FRAME_STYLES)
+        user32.SetWindowLongW(self.hwnd, -16, user32.GetWindowLongW(self.hwnd, -16) | self.styles)
         comctl.SetWindowSubclass(self.hwnd, self._proc, 1, 0)
         self.apply()
         self._place()
 
     def _place(self):
         """Center on the screen, no larger than fits. Also makes Windows drop the frame."""
-        info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
-        user32.GetMonitorInfoW(user32.MonitorFromWindow(self.hwnd, 2), ctypes.byref(info))
-        area, scale = info.work, user32.GetDpiForWindow(self.hwnd) / 96
+        area = monitor_info(user32.MonitorFromWindow(self.hwnd, 2)).work
+        scale = user32.GetDpiForWindow(self.hwnd) / 96
         margin = round(24 * scale)
         width = min(round(WIDTH * scale), area.right - area.left - margin)
         height = min(round(HEIGHT * scale), area.bottom - area.top - margin)
         user32.SetWindowPos(self.hwnd, None, (area.left + area.right - width) // 2,
-                            (area.top + area.bottom - height) // 2, width, height, 0x34)
+                            (area.top + area.bottom - height) // 2, width, height,
+                            NO_ORDER | NO_ACTIVATE | FRAME_CHANGED)
 
     def apply(self):
         """Set theme, blur and corners. Falls back to solid when blur isn't available."""
@@ -209,10 +223,12 @@ class NativeWindow:
 class Api:
     """Called from the page. Every call runs in its own thread, so the window never waits."""
 
-    def __init__(self, dashboard: Dashboard, native: NativeWindow, settings_path: Path, set_startup, startup):
+    def __init__(self, dashboard: Dashboard, native: NativeWindow, settings_path: Path, set_startup, startup,
+                 widget):
         self._dashboard = dashboard
         self._set_startup = set_startup
         self._startup = startup
+        self._widget = widget
         self._native = native
         self._settings_path = settings_path
         self._look_lock = threading.Lock()
@@ -247,6 +263,7 @@ class Api:
             self._native.look = settings.clean(theme, level)
             self._native.run_and_wait(self._native.apply)
             settings.save(self._settings_path, self._native.look)
+            self._widget.set_look(self._native.look)
             return self._native.blurred
 
     def blurred(self):
@@ -259,6 +276,12 @@ class Api:
     def set_startup(self, on):
         self._set_startup(bool(on))
         return self.startup()
+
+    def widget(self):
+        return self._widget.on
+
+    def set_widget(self, on):
+        self._widget.set(on=bool(on))
 
     def resize(self, edge):
         def start():
@@ -279,6 +302,7 @@ class Api:
 
 def open_window(db: Path, projects: Path, tray=False):
     """Show the dashboard until it is closed. With tray, start as an icon next to the clock."""
+    from .widget import Widget
     only = None
     if Path(db) == paths.default_db_path():  # made-up data can be open next to the real one
         only = background.OnlyOne()
@@ -294,29 +318,37 @@ def open_window(db: Path, projects: Path, tray=False):
     settings_path = Path(db).parent / "settings.json"
     window = None
 
+    def show_icon():  # without it, a hidden window could not be opened or stopped
+        icon.show(startup.on or widget.on or not native.form.Visible)
+
     def set_startup(on):
         startup.set(on)
-        native.run_and_wait(lambda: icon.show(startup.on))
+        native.run_and_wait(show_icon)
+
+    def widget_changed():
+        native.run(show_icon)
+        run_js_soon(window, f"drawWidget({str(widget.on).lower()})")
 
     def leave():  # from the icon's menu
         native.ending = True
         native.form.Close()
 
     def closing():
-        if startup.on and not native.ending:
+        if (startup.on or widget.on) and not native.ending:
             native.form.Hide()
+            show_icon()
             return False
+        widget.end()
         icon.remove()
 
-    def blur_changed():  # not on the window's thread, which has to answer the page
-        threading.Thread(target=window.run_js, args=("blurChanged()",), daemon=True).start()
-
-    native = NativeWindow(settings.load(settings_path), blur_changed)
+    native = NativeWindow(settings.load(settings_path), lambda: run_js_soon(window, "blurChanged()"))
+    widget = Widget(native.look, Path(db).parent / "widget.json", dashboard,
+                    lambda: native.run(native.open), widget_changed)
     # A file address, because pywebview starts a local web server for a plain path.
     # The appearance goes along, so the page is right from the first frame.
     look = urlencode({**native.look, "blurred": int(native.blurred)})
     window = webview.create_window(
-        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(dashboard, native, settings_path, set_startup, startup),
+        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(dashboard, native, settings_path, set_startup, startup, widget),
         width=WIDTH, height=HEIGHT, min_size=MIN_SIZE, transparent=True, frameless=True,
         easy_drag=False)
 
@@ -332,7 +364,9 @@ def open_window(db: Path, projects: Path, tray=False):
 
     def update_theme(form):
         original(form)
-        native.theme_changed()
+        for each in (native, widget):
+            if each.hwnd == form.Handle.ToInt32():
+                each.theme_changed()
 
     winforms.BrowserView.BrowserForm.update_title_bar_theme = update_theme
 
@@ -340,7 +374,9 @@ def open_window(db: Path, projects: Path, tray=False):
     show_first = edgechromium.EdgeChrome.on_navigation_start
 
     def navigation_start(browser, sender, args):
-        if not tray:
+        if browser.pywebview_window is not window:
+            widget.opened(browser.pywebview_window)
+        elif not tray:
             show_first(browser, sender, args)
 
     edgechromium.EdgeChrome.on_navigation_start = navigation_start
@@ -348,8 +384,9 @@ def open_window(db: Path, projects: Path, tray=False):
     def ready():
         nonlocal icon
         native.attach(window.native)
-        icon = background.TrayIcon(native.open, leave)
-        icon.show(startup.on or tray)
+        icon = background.TrayIcon(native.open, leave, widget)
+        icon.show(startup.on or widget.on or tray)
+        widget.start()
         if only:
             only.on_show(lambda: native.run(native.open))
         window.native.webview.CoreWebView2InitializationCompleted += allow_drag

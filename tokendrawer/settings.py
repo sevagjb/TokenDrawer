@@ -1,4 +1,4 @@
-"""Theme and transparency, remembered in settings.json next to the database."""
+"""What is remembered next to the database: the appearance in settings.json, the widget in widget.json."""
 
 import json
 import os
@@ -8,6 +8,7 @@ from pathlib import Path
 THEMES = ("windows", "light", "dark")
 LEVELS = range(0, 31, 5)  # transparency in percent
 DEFAULTS = {"theme": "windows", "level": 0}
+WIDGET = {"on": False, "top": True, "fable": False, "x": None, "y": None}  # x and y in screen pixels
 
 
 def clean(theme, level) -> dict:
@@ -21,6 +22,24 @@ def load(path: Path) -> dict:
         return clean(data.get("theme"), data.get("level"))
     except (OSError, ValueError, AttributeError):
         return dict(DEFAULTS)
+
+
+def load_widget(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        found = {key: data[key] for key, value in WIDGET.items()
+                 if key in data and type(data[key]) is (int if value is None else bool)}
+    except (OSError, ValueError, TypeError):
+        found = {}
+    if not ("x" in found and "y" in found):
+        found.update(x=None, y=None)
+    return {**WIDGET, **found}
+
+
+def keep_inside(x, y, width, height, area) -> tuple[int, int]:
+    """The nearest place where the window is completely inside area (left, top, right, bottom)."""
+    left, top, right, bottom = area
+    return max(left, min(x, right - width)), max(top, min(y, bottom - height))
 
 
 def save(path: Path, settings: dict):
