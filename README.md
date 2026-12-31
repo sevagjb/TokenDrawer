@@ -2,7 +2,7 @@
 
 A local Windows dashboard that shows where your Claude Code tokens go: by session, project, day and model.
 
-> **Status:** step 3 of [the plan](docs/PLAN.md): the dashboard. The 5-hour and weekly limits come next.
+> **Status:** step 3 of [the plan](docs/PLAN.md): the dashboard, with cloud projects. The 5-hour and weekly limits come next.
 
 ![The dashboard with made-up data, in dark and light, at 0% and 15% transparency](docs/dashboard/variants.png)
 
@@ -42,6 +42,28 @@ python -m tokendrawer --projects demo\projects --db demo\history.db
 Totals are shown two ways: **total** includes conversation compaction calls,
 **ccusage-compatible** leaves them out, as ccusage does.
 
+## Cloud usage
+
+**Claude projects:** in Claude, open the project, then Project settings, Usage, and click the copy icon. In TokenDrawer, click **Add from Claude** and paste the report. Paste a newer one to update it.
+
+- A report has no dates. The first report of a project only counts in All. What a later report adds counts on the day it was copied. The day chart leaves reports out.
+- A thread that also ran on this PC counts once. TokenDrawer recognizes it by the same title and nearly the same number of tokens.
+
+**Other cloud sessions:** these can send their token counts to your own receiver, a small Docker program in [`receiver/`](receiver/). Enter its home network address under **Add from Claude**, **Cloud sessions (receiver)**. Set these in the Claude Code cloud environment:
+
+```
+CLAUDE_CODE_ENABLE_TELEMETRY=1
+OTEL_METRICS_EXPORTER=otlp
+OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+OTEL_EXPORTER_OTLP_ENDPOINT=https://<your address>/<your secret>
+OTEL_METRICS_INCLUDE_REPOSITORY=true
+OTEL_METRICS_INCLUDE_ENTRYPOINT=true
+```
+
+Only port 4318 may be reachable from the internet. Port 4319 has no password and is for the home network.
+
+Threads in Claude projects currently don't send counts ([claude-code#121629](https://github.com/anthropics/claude-code/issues/121629)), so they need the report. Once they do, TokenDrawer adds only what they send after the project's last report. This needs the last setting above.
+
 ## What it does
 
 - Rank projects and sessions by tokens, with real names and dates
@@ -52,15 +74,15 @@ Totals are shown two ways: **total** includes conversation compaction calls,
 
 ## Privacy
 
-TokenDrawer reads Claude Code's local logs and never changes them. It saves token counts, dates, models, and project and session names. It never saves conversations.
+TokenDrawer reads Claude Code's local logs and never changes them. It saves token counts, dates, models, and project and session names. It never saves conversations. From a pasted report it saves the project name, thread titles and token counts.
 
-The dashboard works offline, and the fonts are included. TokenDrawer itself makes no network requests and has no telemetry.
+The dashboard works offline, and the fonts are included. TokenDrawer has no telemetry. It makes no network requests, except to your own receiver if you enter its address. The receiver keeps token counts, times, session IDs, models and repository names, and drops everything else, such as email addresses.
 
 The window uses Microsoft Edge WebView2, a part of Windows. TokenDrawer blocks web addresses in it, but WebView2 sometimes still connects to a Microsoft server on its own. No setting was found that stops this. A firewall rule can.
 
 ## What it can't show
 
-Chats in the Claude app, cloud sessions and sessions on other computers are not in this PC's logs.
+Normal chats in the Claude app and sessions on other computers. Cloud usage only appears after you add it as described above.
 
 ## License
 

@@ -82,6 +82,46 @@ CREATE TABLE IF NOT EXISTS scans (
     new_compact   INTEGER,
     repeats       INTEGER
 );
+
+-- Usage reports pasted from Claude's project settings (see cloud.py)
+CREATE TABLE IF NOT EXISTS cloud_reports (
+    id        INTEGER PRIMARY KEY,
+    project   TEXT NOT NULL,               -- name in lower case
+    name      TEXT NOT NULL,
+    copied_at TEXT NOT NULL,               -- UTC, from the report
+    local_day TEXT NOT NULL,
+    total     INTEGER NOT NULL,
+    UNIQUE (project, copied_at)
+);
+CREATE TABLE IF NOT EXISTS cloud_threads (
+    report_id INTEGER NOT NULL REFERENCES cloud_reports(id),
+    title     TEXT NOT NULL,
+    n         INTEGER NOT NULL,            -- 0, or higher for a second thread with this title
+    tokens    INTEGER NOT NULL,
+    input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL, cache_write_tokens INTEGER NOT NULL,
+    PRIMARY KEY (report_id, title, n)
+);
+-- The project on this PC that a cloud project belongs to; '' is a project of its own
+CREATE TABLE IF NOT EXISTS cloud_targets (
+    project TEXT PRIMARY KEY,
+    target  TEXT NOT NULL
+);
+
+-- Token counts that cloud sessions sent to the receiver
+CREATE TABLE IF NOT EXISTS cloud_usage (
+    session_id   TEXT NOT NULL,
+    start_ns     TEXT NOT NULL,
+    time_ns      TEXT NOT NULL,
+    type         TEXT NOT NULL,            -- input, output, cacheRead or cacheCreation
+    model        TEXT NOT NULL,
+    query_source TEXT NOT NULL,
+    repository   TEXT NOT NULL,
+    entrypoint   TEXT NOT NULL,
+    local_day    TEXT NOT NULL,
+    tokens       INTEGER NOT NULL,
+    PRIMARY KEY (session_id, start_ns, time_ns, type, model, query_source)
+);
 """
 
 

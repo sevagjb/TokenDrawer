@@ -210,6 +210,21 @@ class Api:
     def view(self, period, project):
         return self._dashboard.view(period, project)
 
+    def cloud_info(self):
+        return self._dashboard.cloud_info()
+
+    def preview_report(self, text):
+        return self._dashboard.preview_report(text)
+
+    def add_report(self, text, target):
+        return self._dashboard.add_report(text, target)
+
+    def remove_project(self, name):
+        self._dashboard.remove_project(name)
+
+    def set_receiver(self, address):
+        return self._dashboard.set_receiver(address)
+
     def look(self, theme, level):
         """Apply and remember the appearance. Returns whether the window is blurred."""
         with self._look_lock:

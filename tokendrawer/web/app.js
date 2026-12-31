@@ -74,19 +74,23 @@ function draw() {
   $('message').hidden = !v.message;
   $('message-title').textContent = v.message ? v.message.title : '';
   $('message-text').textContent = v.message ? v.message.text : '';
+  $('note').textContent = v.note;
   $('sessions').hidden = !v.empty && !v.sessions.length;
   if (v.empty) return;
 
   $('heading').textContent = v.heading;
   $('total').textContent = v.total;
   $('sub').textContent = v.sub;
+  $('chart-title').textContent = v.chart.title;
+  $('sessions-title').textContent = v.sessions_title;
 
   fill($('projects'), v.projects.map(p => ({...p, on: p.key === v.project})), p => {
     const bar = el('span', p.color);
     bar.style.width = p.share * 100 + '%';
     const track = el('span', 'bar', bar);
     track.setAttribute('aria-hidden', 'true');
-    const node = button(p.key, '', el('span', 'spread', el('span', '', p.name), el('span', '', p.total)), track);
+    const node = button(p.key, '', el('span', 'spread',
+      el('span', '', p.name, ...(p.where ? [el('span', 'where', p.where)] : [])), el('span', '', p.total)), track);
     node.title = p.path;
     node.setAttribute('aria-pressed', p.on);
     node.onclick = () => pick({project: p.key});
@@ -167,6 +171,81 @@ $('appearance').onmouseleave = foldSoon;
 for (const b of $('themes').children) b.onclick = () => setLook({theme: b.dataset.theme});
 $('level').oninput = () => setLook({level: Number($('level').value)});
 systemDark.onchange = drawLook;
+
+/* ---- Add from Claude ---- */
+
+function say(text, good = false) {
+  $('cloud-message').hidden = !text;
+  $('cloud-message').textContent = text || '';
+  $('cloud-message').classList.toggle('good', good);
+}
+
+async function drawCloud() {
+  const info = await pywebview.api.cloud_info();
+  $('added').hidden = !info.projects.length;
+  $('added-list').replaceChildren(...info.projects.map(p => {
+    const remove = button(p.name, '', 'Remove');
+    remove.setAttribute('aria-label', 'Remove ' + p.name);
+    remove.onclick = async () => {
+      if (remove.textContent === 'Remove') { remove.textContent = 'Click again to remove'; return; }
+      await pywebview.api.remove_project(p.name);
+      say(p.name + ' is removed.', true);
+      await Promise.all([drawCloud(), update()]);
+    };
+    return el('div', '', el('span', '', p.name), el('span', 'small', p.copied), remove);
+  }));
+  if (document.activeElement !== $('receiver')) $('receiver').value = info.receiver;
+  $('receiver-status').textContent = info.status;
+}
+
+let checks = 0;
+async function checkReport() {
+  const mine = ++checks;
+  $('save').disabled = true;
+  const text = $('report').value;
+  const p = text.trim() ? await pywebview.api.preview_report(text) : null;
+  if (mine !== checks) return;
+  $('preview').hidden = !p || Boolean(p.error);
+  say(p && (p.error || p.warning));
+  if (!p || p.error) return;
+  $('preview-name').textContent = p.project;
+  $('preview-total').textContent = p.total;
+  $('preview-text').textContent = p.text;
+  $('target').replaceChildren(...p.choices.map(c => new Option(c.name, c.key)));
+  $('target').value = p.target;
+  if ($('target').selectedIndex < 0) $('target').value = '';
+  $('save').disabled = false;
+}
+
+$('add').onclick = async () => {
+  await drawCloud();
+  if (!$('cloud').open) $('cloud').showModal();
+  $('report').focus();
+};
+$('cancel').onclick = () => $('cloud').close();
+$('cloud').onclose = () => { checks++; $('report').value = ''; $('preview').hidden = true; $('save').disabled = true; say(''); };
+$('report').oninput = checkReport;
+$('save').onclick = async () => {
+  $('save').disabled = true;
+  const r = await pywebview.api.add_report($('report').value, $('target').value);
+  if (r.error) { say(r.error); $('save').disabled = false; return; }
+  $('report').value = '';
+  $('preview').hidden = true;
+  say(r.message, true);
+  $('report').focus();
+  // A first report has no dates, so it is only visible in All
+  Object.assign(state, {period: 'all', project: ''});
+  await Promise.all([drawCloud(), update()]);
+};
+$('connect').onclick = async () => {
+  $('connect').disabled = true;
+  $('receiver-status').textContent = 'Connecting';
+  const r = await pywebview.api.set_receiver($('receiver').value);
+  $('connect').disabled = false;
+  await Promise.all([drawCloud(), update()]);
+  if (r.error) $('receiver-status').textContent = r.error;
+};
+$('receiver').onkeydown = e => { if (e.key === 'Enter') $('connect').click(); };
 
 /* ---- Window ---- */
 

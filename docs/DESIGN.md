@@ -22,6 +22,13 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 - If Windows' "Transparency effects" is off or blur fails, stay solid with 20 px corners.
 - Both settings are remembered.
 
+## Cloud (step 3c)
+
+- **Add from Claude** below the project list opens a window to paste a usage report, choose the project it belongs to, remove added projects and enter the receiver's address.
+- With cloud usage, projects show PC, Cloud or PC + Cloud, and the line below the total splits the two.
+- Report numbers without dates only count in All. The other periods say how much that is.
+- The four largest projects have a color. The fourth is yellow.
+
 ## Data rules
 
 - Group worktrees (`<project>\.claude\worktrees\<name>`) under their project.

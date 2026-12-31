@@ -23,6 +23,7 @@ Claude Code writes one JSONL file per session under `%USERPROFILE%\.claude\proje
 | 2. Reader and history | Read all logs into SQLite, counting each response once | Totals match `ccusage` for the same dates, or the difference is explained |
 | 3a. Window test | Test 20 px corners and a see-through background in a small empty window, on the real PC | Done: see `docs/WINDOW-TEST.md` |
 | 3b. Dashboard | Build `docs/DESIGN.md` | It matches the design, and the heaviest session can be found in a few clicks |
+| 3c. Cloud | Pasted project reports, and counts from the own receiver | A cloud project shows next to the PC projects, and nothing counts twice |
 | 4. Limits | 5-hour and weekly percentages | They match `/usage` |
 | 5. Windows app | An `.exe` with automatic refresh | It runs without a terminal |
 | 6. Later | A "tokens today" button on the Ulanzi Deck | It shows the same number as the app |
@@ -43,4 +44,4 @@ About 95% of these tokens are cache reads. The automated sessions came from the 
 
 - Never change or delete Claude Code's files.
 - Never commit real logs, databases or login files. Tests use made-up samples.
-- Never save or display conversation text, except session titles.
+- Never save or display conversation text, except session and thread titles.

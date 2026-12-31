@@ -12,6 +12,7 @@
 <nav aria-label="Projects and appearance">
 <h1>TokenDrawer</h1>
 <div id="projects"></div>
+<button type="button" id="add">Add from Claude</button>
 <div id="automatic" hidden>
 <div class="spread strong"><span>Automatic</span><span id="automatic-total"></span></div>
 <div class="small" id="automatic-text"></div>
@@ -56,24 +57,44 @@
 </div>
 </div>
 <section id="chart" class="numbers" aria-label="Tokens per day">
-<div class="spread"><h3>Tokens per day, last 14 days</h3><div id="readout" aria-live="polite"></div></div>
+<div class="spread"><h3 id="chart-title">Tokens per day, last 14 days</h3><div id="readout" aria-live="polite"></div></div>
 <div id="plot">
 <div id="axis" aria-hidden="true"></div>
 <div><div id="days"></div><div id="day-labels" aria-hidden="true"></div></div>
 </div>
 </section>
 <section id="sessions" class="numbers" aria-label="Sessions">
-<h3>Sessions, largest first</h3>
+<h3 id="sessions-title">Sessions, largest first</h3>
 <table>
 <thead><tr><th scope="col">Session</th><th scope="col">Started</th><th scope="col">Responses</th><th scope="col" title="Tokens Claude Code counted for the whole session, but didn't write to its logs">Not in logs</th><th scope="col">Tokens</th></tr></thead>
 <tbody id="rows"></tbody>
 </table>
 </section>
 <div id="message" role="status" hidden><h3 id="message-title"></h3><p id="message-text"></p></div>
-<p id="note">Counts Claude Code on this PC. Chats in the Claude app, cloud sessions and other computers are not included.</p>
+<p id="note"></p>
 </div>
 </main>
 </div>
+<dialog id="cloud" aria-labelledby="cloud-title">
+<h2 id="cloud-title">Add from Claude</h2>
+<p>In Claude, open the project, then Project settings, Usage. Click the copy icon and paste the report here. Paste a newer one later to update it.</p>
+<label for="report" class="strong">Usage report</label>
+<textarea id="report" rows="7" spellcheck="false" placeholder="Project usage report"></textarea>
+<div id="preview" hidden>
+<div class="spread strong"><span id="preview-name"></span><span id="preview-total"></span></div>
+<div class="small" id="preview-text"></div>
+<label class="spread" for="target"><span>Add to</span><select id="target"></select></label>
+</div>
+<p id="cloud-message" role="status" hidden></p>
+<div id="added" hidden><h3>Added projects</h3><div id="added-list"></div></div>
+<details id="receiver-box">
+<summary>Cloud sessions (receiver)</summary>
+<label for="receiver">Address on your home network</label>
+<div class="row"><input id="receiver" type="text" spellcheck="false" placeholder="http://192.168.1.20:4319"><button type="button" id="connect" class="second">Connect</button></div>
+<div class="small" id="receiver-status" role="status"></div>
+</details>
+<div class="row end"><button type="button" id="cancel" class="second">Close</button><button type="button" id="save" class="first" disabled>Add project</button></div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

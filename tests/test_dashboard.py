@@ -113,17 +113,17 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.view("d7")["sessions"][0]["started"], "11 Dec")
 
     def test_chart_splits_days_by_project(self):
-        sids = [f"{n:08d}-0000-4000-8000-000000000000" for n in range(5)]
+        sids = [f"{n:08d}-0000-4000-8000-000000000000" for n in range(6)]
         for n, sid in enumerate(sids):
             self.session(sid, f"{CODE}p{n}", (0, 1000 - n))
         v = self.view("today")
         parts = v["chart"]["days"][-1]["parts"]
         self.assertEqual([(p["name"], p["color"], p["tokens"]) for p in parts],
                          [("p0", "blue", 1000), ("p1", "orange", 999), ("p2", "aqua", 998),
-                          ("Other", "other", 997 + 996)])
+                          ("p3", "yellow", 997), ("Other", "other", 996 + 995)])
         self.assertLessEqual(sum(p["height"] for p in parts), 1)
-        one = self.view("today", v["projects"][4]["key"])["chart"]["days"][-1]["parts"]
-        self.assertEqual([(p["name"], p["tokens"]) for p in one], [("p3", 997)])
+        one = self.view("today", v["projects"][5]["key"])["chart"]["days"][-1]["parts"]
+        self.assertEqual([(p["name"], p["tokens"]) for p in one], [("p4", 996)])
 
     def test_axis(self):
         self.assertEqual([_axis_step(n) for n in (0, 1, 3, 4, 26_820_000, 30_000_001)],
