@@ -286,7 +286,7 @@ class ReaderTest(unittest.TestCase):
         db = self.tmp / "cli" / "history.db"
         with mock.patch("tokendrawer.__main__.open_dashboard", return_value=0) as opened:
             self.assertEqual(main(["--db", str(db), "--projects", str(self.projects)]), 0)
-        opened.assert_called_once_with(db, self.projects)
+        opened.assert_called_once_with(db, self.projects, False)
 
     def test_dashboard_without_pywebview_says_what_to_install(self):
         err = io.StringIO()
