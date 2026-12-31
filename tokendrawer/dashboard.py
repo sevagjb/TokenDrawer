@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import cloud, limits, store
+from . import __version__, cloud, limits, store
 from .reader import scan
 from .report import first_response_day, load_sessions
 
@@ -549,7 +549,7 @@ class Dashboard:
 
     def view(self, period: str, project: str) -> dict:
         snap = self.snapshot
-        view = {"period": period, "project": project, "empty": True, "notice": None,
+        view = {"version": __version__, "period": period, "project": project, "empty": True, "notice": None,
                 "automatic": None, "note": "Normal chats are not included.",
                 "limits": limits.view(limits.newest(*self._limits), datetime.now().astimezone())}
         if snap and snap.automatic_count:

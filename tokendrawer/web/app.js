@@ -64,6 +64,7 @@ function draw() {
   const v = state.view;
   document.body.classList.toggle('empty', v.empty);
   for (const b of $('periods').children) b.setAttribute('aria-pressed', b.dataset.period === v.period);
+  $('version').textContent = v.version;
   $('automatic').hidden = !v.automatic;
   if (v.automatic) {
     $('automatic-total').textContent = v.automatic.total;

@@ -89,7 +89,7 @@ class LimitsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / ".claude.json"
             dash = Dashboard(Path(tmp) / "h.db", Path(tmp), lambda: date(2026, 12, 30), file)
-            self.assertIn("No limits found", dash.view("d30", "")["limits"]["text"])
+            self.assertIn("No limits yet", dash.view("d30", "")["limits"]["text"])
             file.write_text(json.dumps(state(five_hour={"utilization": 7}, limits=None)), encoding="utf-8")
             before = file.read_bytes()
             self.assertEqual(dash.view("d30", "")["limits"]["main"][0]["value"], "7%")

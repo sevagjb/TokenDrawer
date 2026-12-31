@@ -140,7 +140,7 @@ def view(found, now: datetime) -> dict:
     """What the page shows. now has a time zone."""
     if not found:
         return {"main": [_meter("5-hour", None, "", now), _meter("Weekly", None, "", now)], "parts": [],
-                "text": "No limits found on this PC yet."}
+                "text": "No limits yet. They come from the Claude usage plugin in Ulanzi Studio."}
     limits = found["limits"]
     main = [_meter(name, limits.get(name), "Not reported", now) for name in ("5-hour", "Weekly")]
     products = [name for _, name in PRODUCTS]
