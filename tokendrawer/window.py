@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 import webview
 
-from . import settings
+from . import paths, settings
 from .dashboard import Dashboard
 
 TITLE = "TokenDrawer"
@@ -254,6 +254,9 @@ class Api:
 
 
 def open_window(db: Path, projects: Path):
+    # With made-up logs, don't show the real limits next to them
+    own = Path(projects) == paths.projects_dir()
+    dashboard = Dashboard(db, projects, claude_file=paths.claude_file() if own else None)
     settings_path = Path(db).parent / "settings.json"
     window = None
 
@@ -265,7 +268,7 @@ def open_window(db: Path, projects: Path):
     # The appearance goes along, so the page is right from the first frame.
     look = urlencode({**native.look, "blurred": int(native.blurred)})
     window = webview.create_window(
-        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(Dashboard(db, projects), native, settings_path),
+        TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(dashboard, native, settings_path),
         width=WIDTH, height=HEIGHT, min_size=MIN_SIZE, transparent=True, frameless=True,
         easy_drag=False)
 

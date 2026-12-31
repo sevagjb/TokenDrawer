@@ -2,8 +2,8 @@
 @font-face{font-family:Inter;src:url(fonts/Inter.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk.woff2) format("woff2");font-weight:300 700}
 
-:root{color-scheme:light;--alpha:1;--main:246,248,250;--side:226,232,238;--ink:#16202c;--muted:#3a4552;--line:rgba(22,32,44,.16);--axis:rgba(22,32,44,.42);--track:rgba(22,32,44,.13);--on:rgba(255,255,255,.85);--edge:rgba(22,32,44,.25);--blue:#257de0;--orange:#f47230;--aqua:#00b894;--yellow:#c98a00;--other:#6d7985}
-:root[data-theme=dark]{color-scheme:dark;--main:18,24,31;--side:29,38,48;--ink:#eef2f6;--muted:#b9c4cf;--line:rgba(238,242,246,.13);--axis:rgba(238,242,246,.4);--track:rgba(238,242,246,.14);--on:rgba(238,242,246,.17);--edge:rgba(238,242,246,.22);--blue:#338ced;--orange:#e76624;--aqua:#00a888;--yellow:#d28e05;--other:#8d99a6}
+:root{color-scheme:light;--alpha:1;--main:246,248,250;--side:226,232,238;--ink:#16202c;--muted:#3a4552;--line:rgba(22,32,44,.16);--axis:rgba(22,32,44,.42);--track:rgba(22,32,44,.13);--on:rgba(255,255,255,.85);--edge:rgba(22,32,44,.25);--blue:#257de0;--orange:#f47230;--aqua:#00b894;--yellow:#c98a00;--warn:#b45f06;--stop:#c62828;--other:#6d7985}
+:root[data-theme=dark]{color-scheme:dark;--main:18,24,31;--side:29,38,48;--ink:#eef2f6;--muted:#b9c4cf;--line:rgba(238,242,246,.13);--axis:rgba(238,242,246,.4);--track:rgba(238,242,246,.14);--on:rgba(238,242,246,.17);--edge:rgba(238,242,246,.22);--blue:#338ced;--orange:#e76624;--aqua:#00a888;--yellow:#d28e05;--warn:#f0a040;--stop:#ff6b6b;--other:#8d99a6}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -27,7 +27,7 @@ h3{font-size:16px;font-weight:600}
 .blue{background:var(--blue)}.orange{background:var(--orange)}.aqua{background:var(--aqua)}.yellow{background:var(--yellow)}.other{background:var(--other)}.muted{background:var(--muted)}
 
 /* Left */
-nav{flex:none;width:272px;padding:0 16px 16px;display:flex;flex-direction:column;gap:4px;background:rgba(var(--side),var(--alpha))}
+nav{flex:none;width:288px;padding:0 16px 16px;display:flex;flex-direction:column;gap:4px;background:rgba(var(--side),var(--alpha))}
 h1{flex:none;margin:0 -16px;padding:22px 28px 20px;font:600 22px/1.4 "Space Grotesk",Inter,sans-serif;app-region:drag}
 #projects{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin-right:-14px;padding-right:4px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--axis) transparent}
 #projects button{flex:none;width:100%;min-height:52px;padding:7px 12px;border-radius:8px;text-align:left}
@@ -71,10 +71,16 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:rgba(var(-
 #heading{font-size:16px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
 #total{margin-top:6px;font:600 58px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
 #sub{margin-top:8px;color:var(--muted)}
-#limits{flex:none;display:flex;gap:28px}
-#limits>div{width:156px}
+#limits{flex:none;width:368px;display:flex;flex-direction:column;gap:10px}
+#limits-main,#limits-parts{display:flex;gap:20px}
+#limits-main>div,#limits-parts>div{flex:1;min-width:0}
+#limits-parts{font-size:13px}
+#limits-parts .track{margin-top:5px;height:6px}
+#limits .small{font-size:12px}
+.track span{display:block;height:100%;border-radius:4px;background:var(--muted)}
+.track .close{background:var(--warn)}.track .full{background:var(--stop)}
 .track{margin-top:8px;height:8px;border-radius:4px;background:var(--track)}
-.track+.small{margin-top:6px}
+.track+.small{margin-top:5px}
 #chart h3{flex:none}
 #readout{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 #plot{display:flex;gap:12px;margin-top:14px}

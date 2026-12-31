@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import cloud, store
+from . import cloud, limits, store
 from .reader import scan
 from .report import first_response_day, load_sessions
 
@@ -382,8 +382,9 @@ def _axis_step(highest: int) -> int:
 class Dashboard:
     """Keeps the snapshot up to date. Safe to call from several threads."""
 
-    def __init__(self, db: Path, projects: Path, today=date.today):
+    def __init__(self, db: Path, projects: Path, today=date.today, claude_file: Path = None):
         self.db, self.projects, self.today = Path(db), Path(projects), today
+        self._limits = limits.Limits(claude_file) if claude_file else None
         self.snapshot = None
         self.scanned = False
         self.error = None     # why the last scan failed
@@ -546,7 +547,8 @@ class Dashboard:
     def view(self, period: str, project: str) -> dict:
         snap = self.snapshot
         view = {"period": period, "project": project, "empty": True, "notice": None,
-                "automatic": None, "note": "Normal chats are not included."}
+                "automatic": None, "note": "Normal chats are not included.",
+                "limits": limits.view(self._limits and self._limits.read(), datetime.now().astimezone())}
         if snap and snap.automatic_count:
             view["automatic"] = {"total": short(snap.automatic_tokens),
                                  "tokens": snap.automatic_tokens,

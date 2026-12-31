@@ -2,7 +2,7 @@
 
 A local Windows dashboard that shows where your Claude Code tokens go: by session, project, day and model.
 
-> **Status:** step 3 of [the plan](docs/PLAN.md): the dashboard, with cloud projects. The 5-hour and weekly limits come next.
+> **Status:** step 4 of [the plan](docs/PLAN.md): the dashboard, with cloud projects and plan limits. A Windows installer comes next.
 
 ![The dashboard with made-up data, in dark and light, at 0% and 15% transparency](docs/dashboard/variants.png)
 
@@ -70,7 +70,15 @@ Threads in Claude projects currently don't send counts ([claude-code#121629](htt
 - Keep input, output, cache read and cache write tokens separate
 - Separate automated sessions from your own work
 - Keep its own history, so totals survive when Claude Code deletes old logs
-- Show the 5-hour and weekly limits (step 4)
+- Show the 5-hour and weekly limits, and the weekly part of Fable, Code and Chat
+
+## Plan limits
+
+Claude Code saves the last limits it received in its own file, `%USERPROFILE%\.claude.json`. TokenDrawer reads the percentages and times from it, and nothing else. It doesn't use your Claude login and doesn't ask a server, so it costs no tokens.
+
+- The numbers are as fresh as Claude Code's last check. The time is shown below them. To update them, open Claude Code and run `/usage`.
+- After a limit resets, TokenDrawer shows "–%" until Claude Code has checked again.
+- The file's format isn't documented. If Claude Code changes it, the limits can disappear until TokenDrawer is updated.
 
 ## Privacy
 

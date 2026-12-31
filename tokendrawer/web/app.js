@@ -84,6 +84,9 @@ function draw() {
   $('chart-title').textContent = v.chart.title;
   $('sessions-title').textContent = v.sessions_title;
 
+  for (const id of ['main', 'parts']) fill($('limits-' + id), v.limits[id], l => drawLimit(l, id === 'main'));
+  $('limits-text').textContent = v.limits.text;
+
   fill($('projects'), v.projects.map(p => ({...p, on: p.key === v.project})), p => {
     const bar = el('span', p.color);
     bar.style.width = p.share * 100 + '%';
@@ -118,6 +121,17 @@ function draw() {
     name.scope = 'row';
     return el('tr', '', name, ...[s.started, String(s.responses), s.unaccounted, s.total].map(t => el('td', '', t)));
   });
+}
+
+function drawLimit(l, main) {
+  const bar = el('span', l.state);
+  bar.style.width = (l.percent || 0) + '%';
+  const track = el('div', 'track', bar);
+  track.setAttribute('aria-hidden', 'true');
+  const node = el('div', '', el('div', 'spread strong', el('span', '', l.name), el('span', '', l.value)), track);
+  if (l.text && main) node.append(el('div', 'small', l.text));
+  else node.title = l.text;
+  return node;
 }
 
 function drawReadout() {

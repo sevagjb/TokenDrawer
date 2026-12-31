@@ -1,0 +1,135 @@
+"""The plan limits: 5-hour, weekly, and the weekly parts such as Fable, Code and Chat.
+
+Claude Code keeps the last limits it received in its own file, .claude.json. This only
+reads that file: it uses no login and asks no server. The format isn't documented, so
+anything unexpected is left out. Only percentages and times are used.
+"""
+
+import json
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+MAX_SIZE = 100_000_000
+FULL, CLOSE = 100, 80
+PRODUCTS = (("claude_code", "Code"), ("chat", "Chat"))
+
+
+def _number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return min(100, max(0, value))
+
+
+def _time(value):
+    try:
+        t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    except (AttributeError, ValueError):
+        return None
+
+
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value) -> list:
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def parse(data) -> dict | None:
+    """{'checked': time, 'limits': {name: (percent, reset time or None)}}, or None."""
+    data = _dict(data)
+    cache = _dict(data.get("cachedUsageUtilization"))
+    usage = _dict(cache.get("utilization"))
+    account = _dict(data.get("oauthAccount")).get("accountUuid")
+    if account and cache.get("accountUuid") and cache["accountUuid"] != account:
+        return None  # from an account that is no longer signed in
+    try:
+        checked = datetime.fromtimestamp(cache["fetchedAtMs"] / 1000, timezone.utc)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+
+    limits = {}
+    for key, name in (("five_hour", "5-hour"), ("seven_day", "Weekly")):
+        entry = _dict(usage.get(key))
+        if _number(entry.get("utilization")) is not None:
+            limits[name] = (_number(entry["utilization"]), _time(entry.get("resets_at")))
+    for entry in _list(usage.get("limits")):
+        name = {"session": "5-hour", "weekly_all": "Weekly"}.get(str(entry.get("kind")))
+        if entry.get("kind") == "weekly_scoped":
+            name = _dict(_dict(entry.get("scope")).get("model")).get("display_name")
+        if isinstance(name, str) and name and _number(entry.get("percent")) is not None:
+            limits[name[:30]] = (_number(entry["percent"]), _time(entry.get("resets_at")))
+
+    # Which part of the weekly limit went to Code and to Chat
+    if "Weekly" in limits:
+        weekly, reset = limits["Weekly"]
+        split = _dict(usage.get("seven_day_breakdown")).get("rows")
+        rows = {str(r.get("key")): r for r in _list(split)}
+        if rows or weekly == 0:
+            for key, name in PRODUCTS:
+                row = rows.get(key)  # no row: not used this week
+                part = 0 if row is None else _number(row.get("percent_of_limit"))
+                if part is None and _number(row.get("percent")) is not None:
+                    part = _number(row["percent"]) * weekly / 100
+                if part is not None:
+                    limits[name] = (part, reset)
+    return {"checked": checked, "limits": limits} if limits else None
+
+
+class Limits:
+    """Reads the file again only when it changed."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self._seen = self._last = None
+
+    def read(self):
+        try:
+            stat = self.path.stat()
+            seen = (stat.st_mtime_ns, stat.st_size)
+            if seen != self._seen and stat.st_size <= MAX_SIZE:
+                self._last = parse(json.loads(self.path.read_text(encoding="utf-8")))
+                self._seen = seen
+        except (OSError, ValueError, RecursionError):
+            pass  # missing, or being written right now: keep the last numbers
+        return self._last
+
+
+def view(found, now: datetime) -> dict:
+    """What the page shows. now has a time zone."""
+    if not found:
+        return {"main": [_meter("5-hour", None, "", now), _meter("Weekly", None, "", now)], "parts": [],
+                "text": "Claude Code hasn't saved your limits on this PC yet."}
+    limits = found["limits"]
+    main = [_meter(name, limits.get(name), "Not reported", now) for name in ("5-hour", "Weekly")]
+    products = [name for _, name in PRODUCTS]
+    models = sorted(n for n in limits if n not in ("5-hour", "Weekly", *products))
+    parts = [_meter(n, limits[n], "", now) for n in [*models[:2], *(p for p in products if p in limits)]]
+    return {"main": main, "parts": parts[:4],
+            "text": f"Limits as Claude Code last saw them, {_when(found['checked'], now)}"}
+
+
+def _meter(name, limit, missing, now) -> dict:
+    out = {"name": name, "percent": None, "value": "–%", "text": missing, "state": ""}
+    if limit is None:
+        return out
+    percent, reset = limit
+    if reset and reset <= now:  # a new period began after this was saved
+        return {**out, "text": f"Reset {_when(reset, now)}"}
+    percent = round(percent)
+    return {**out, "percent": percent, "value": f"{percent}%",
+            "text": f"Resets {_when(reset, now)}" if reset else "",
+            "state": "full" if percent >= FULL else "close" if percent >= CLOSE else ""}
+
+
+def _when(time: datetime, now: datetime) -> str:
+    time, now = time.astimezone(), now.astimezone()
+    days = (time.date() - now.date()).days
+    if days == 0:
+        return f"at {time:%H:%M}"
+    if 0 < days < 7:
+        return f"{time:%a} at {time:%H:%M}"
+    from .dashboard import short_date
+    return f"{short_date(time.date().isoformat(), now.date())} at {time:%H:%M}"
