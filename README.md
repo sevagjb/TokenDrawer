@@ -82,7 +82,10 @@ Threads in Claude projects currently don't send counts ([claude-code#121629](htt
 
 ## Releases
 
-GitHub builds the installer on every change, installs it on a test computer and uses it there. To make a release, set the version in `tokendrawer/__init__.py` and push a tag with the same version, such as `v0.5.0`.
+GitHub builds the installer for every pull request, installs it on a test computer and uses it there. Merging the pull request into `main` builds it again and publishes a new release, with the pull request's title in the release notes.
+
+- The last number of the version goes up by itself, such as 0.5.2 to 0.5.3. For a bigger step, set the version in `tokendrawer/__init__.py` in the pull request, such as `0.6.0`.
+- There is no release if the program itself didn't change, for example after a change to the documentation or tests.
 
 ## Plan limits
 

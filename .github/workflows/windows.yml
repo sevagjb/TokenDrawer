@@ -1,30 +1,47 @@
 name: Windows
 
+# A pull request is built and tested. Merging it into main builds it again and publishes a new release.
+# Pull requests from forks only get a read-only token, and never reach the release job.
 on:
-  push:
-    branches: [main, "step-*"]
-    tags: ["v*"]
+  pull_request:
+    branches: [main]
     paths-ignore: ["**.md", "docs/**", "receiver/**"]
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "receiver/**"]
+  workflow_dispatch: # builds and tests only
 
 permissions:
   contents: read
 
+# Releases wait for each other. A new commit in a pull request replaces its running build.
 concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: windows-2025
     timeout-minutes: 25
-    permissions:
-      contents: write # adds the installer to a release when a version tag is pushed
+    outputs:
+      commit: ${{ steps.version.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'push' && 'main' || '' }} # with everything merged by now
+          fetch-depth: 0 # the tags say which version was released last
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Choose the version
+        id: version
+        shell: bash
+        run: |
+          version=$(python packaging/next_version.py | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Next release: ${version:-none, the program has not changed}" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: pip install -r requirements.txt pyinstaller==6.22.3 pillow
       - name: Test
         run: python -m unittest discover -s tests -t .
@@ -37,7 +54,6 @@ jobs:
         run: |
           choco install innosetup --no-progress -y | Select-Object -Last 3
           $version = python -c "import tokendrawer; print(tokendrawer.__version__)"
-          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$version") { throw "The tag isn't v$version" }
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -Last 1
           & $iscc.FullName "/DVersion=$version" /Q packaging\setup.iss
           if ($LASTEXITCODE) { exit 1 }
@@ -51,8 +67,41 @@ jobs:
             dist/TokenDrawer-Setup.exe
             dist/screenshots
           retention-days: 7
-      - name: Add the installer to the release
-        if: github.ref_type == 'tag'
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && needs.build.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # saves the new version in main and publishes the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: TokenDrawer
+          path: dist
+      - name: Save the version in main
+        id: save
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sed -i "s/^__version__ = .*/__version__ = \"$VERSION\"/" tokendrawer/__init__.py
+          git diff --quiet || git commit -am "Release $VERSION"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git fetch origin main
+          git merge --no-edit origin/main # only does something if main changed during the build
+          git push origin HEAD:refs/heads/main
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" dist/TokenDrawer-Setup.exe --title "TokenDrawer ${{ github.ref_name }}" --generate-notes
+          VERSION: ${{ needs.build.outputs.version }}
+          COMMIT: ${{ steps.save.outputs.commit }}
+        run: >
+          gh release create "v$VERSION" dist/TokenDrawer-Setup.exe --target "$COMMIT" --title "TokenDrawer v$VERSION" --generate-notes
+          --notes "Windows 11. Download TokenDrawer-Setup.exe and open it. The installer isn't signed, so Windows can warn about an unknown publisher: choose More info, then Run anyway."
