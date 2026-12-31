@@ -2,13 +2,21 @@
 
 A local Windows dashboard that shows where your Claude Code tokens go: by session, project, day and model.
 
-> **Status:** step 4 of [the plan](docs/PLAN.md): the dashboard, with cloud projects and plan limits. A Windows installer comes next.
+> **Status:** step 4 of [the plan](docs/PLAN.md): the dashboard, with cloud projects and plan limits. It also has a Windows installer (step 5).
 
 ![The dashboard with made-up data, in dark and light, at 0% and 15% transparency](docs/dashboard/variants.png)
 
-## Usage
+## Install
 
-Windows 11 and Python 3.10 or later. The dashboard needs one package, pywebview:
+Windows 11. Download `TokenDrawer-Setup.exe` from the repository's Releases page and open it. It installs for your user only and needs no administrator rights or Python. Windows can warn about an unknown publisher, because the installer isn't signed: choose **More info**, then **Run anyway**.
+
+- To update, open the newer installer. Your history and settings stay.
+- **Settings**, **Start with Windows** opens TokenDrawer as an icon next to the clock. Closing the window then keeps it there. To stop it, right-click the icon and choose **Exit**.
+- Uninstalling keeps the history in `%LOCALAPPDATA%\TokenDrawer`. Delete that folder to remove it too.
+
+## Run from source
+
+This needs Python 3.10 or later. The dashboard needs one package, pywebview:
 
 ```
 py -m venv .venv
@@ -71,6 +79,10 @@ Threads in Claude projects currently don't send counts ([claude-code#121629](htt
 - Separate automated sessions from your own work
 - Keep its own history, so totals survive when Claude Code deletes old logs
 - Show the 5-hour and weekly limits, and the weekly part of Fable, Code and Chat
+
+## Releases
+
+GitHub builds the installer on every change, installs it on a test computer and uses it there. To make a release, set the version in `tokendrawer/__init__.py` and push a tag with the same version, such as `v0.5.0`.
 
 ## Plan limits
 

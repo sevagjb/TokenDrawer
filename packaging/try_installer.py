@@ -24,6 +24,7 @@ from tokendrawer import background, paths  # noqa: E402
 user32 = ctypes.WinDLL("user32")
 user32.FindWindowW.restype = wintypes.HWND
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
 user32.IsWindowVisible.argtypes = [wintypes.HWND]
 APP = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "TokenDrawer"
 EXE = APP / "TokenDrawer.exe"
@@ -56,6 +57,30 @@ def shot(name):
     ImageGrab.grab().save(SHOTS / f"{name}.png")
 
 
+def painted():
+    """Whether the page is really on the screen: the project colors, the limits and text."""
+    rect = wintypes.RECT()
+    user32.GetWindowRect(window(), ctypes.byref(rect))
+    image = ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom)).convert("RGB")
+    counts = {}
+    for n, color in image.getcolors(image.width * image.height):
+        counts[color] = n
+    found = {name: max(counts.get(c, 0) for c in colors) for name, colors in {
+        "blue": ((0x25, 0x7D, 0xE0), (0x33, 0x8C, 0xED)), "orange": ((0xF4, 0x72, 0x30), (0xE7, 0x66, 0x24)),
+        "aqua": ((0, 0xB8, 0x94), (0, 0xA8, 0x88)), "text": ((0x16, 0x20, 0x2C), (0xEE, 0xF2, 0xF6))}.items()}
+    painted.last = f"{image.width}x{image.height} {found}"
+    return all(n > 100 for n in found.values())
+
+
+def drawn(name):
+    try:
+        check(f"the page is drawn ({name})", painted)
+    finally:
+        print("     ", getattr(painted, "last", ""), flush=True)
+    time.sleep(1)
+    shot(name)
+
+
 def close():
     user32.PostMessageW(window(), 0x10, 0, 0)
 
@@ -75,8 +100,7 @@ check("in the Start menu", (Path(os.environ["APPDATA"]) / "Microsoft/Windows/Sta
 
 app = start()
 check("window opens", visible)
-time.sleep(12)
-shot("1-window")
+drawn("1-window")
 check("history is written", paths.default_db_path().exists)
 second = start()
 check("a second start stops by itself", lambda: second.poll() is not None)
@@ -93,22 +117,19 @@ assert not visible(), "tray start must not show the window"
 shot("2-tray")
 start()
 check("starting again shows the window", visible)
-time.sleep(4)
-shot("3-from-tray")
+drawn("3-from-tray")
 close()
 check("closing hides the window", lambda: window() and not visible())
 assert app.poll() is None
 start()
 check("and it opens again", visible)
-time.sleep(3)
-shot("4-again")
+drawn("4-again")
 
 subprocess.run([SETUP, *SILENT], check=True)
 check("an update closes the running program", lambda: app.poll() is not None)
 app = start()
 check("window opens after the update", visible)
-time.sleep(5)
-shot("5-updated")
+drawn("5-updated")
 subprocess.run(["taskkill", "/f", "/im", "TokenDrawer.exe"], check=True)
 subprocess.run([next(APP.glob("unins*.exe")), *SILENT], check=True)
 check("uninstalled", lambda: not EXE.exists())

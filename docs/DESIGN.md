@@ -16,7 +16,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
   - 5 to 30%: Windows blur, with Windows' own corners (about 8 px).
   - Moving the slider to or from 0 switches while the window is open. There is no separate button for it.
 - Don't offer see-through without blur. Text is too hard to read.
-- **Appearance** is a folded row at the bottom left. Clicking it opens the theme and transparency settings. It folds again on a second click, or 0.8 seconds after the pointer leaves it.
+- **Settings** is a folded row at the bottom left, with the appearance and, in the installed program, **Start with Windows**. Clicking it opens the theme and transparency settings. It folds again on a second click, or 0.8 seconds after the pointer leaves it.
 - Theme: Windows (default), Light, Dark. "Windows" follows the system setting while the app runs.
 - Transparency: 0 to 30% in steps of 5. Only the background is see-through, never the text.
 - If Windows' "Transparency effects" is off or blur fails, stay solid with 20 px corners.
