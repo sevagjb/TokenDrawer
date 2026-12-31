@@ -43,7 +43,7 @@ def main(argv=None) -> int:
         print(f"Database: {args.db}")
         print()
     if cmd == "report":
-        report.print_report(conn, show_automated=args.automated)
+        report.print_report(conn, show_automated=getattr(args, "automated", False))
     elif cmd == "compare":
         with open(args.ccusage_json, encoding="utf-8") as fh:
             report.compare_ccusage(conn, json.load(fh))

@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from tokendrawer import store
+from tokendrawer.__main__ import main
 from tokendrawer.reader import scan
 from tokendrawer.report import compare_ccusage, load_sessions, print_report
 
@@ -264,6 +265,21 @@ class ReaderTest(unittest.TestCase):
         self.scan()
         self.scan()
         self.assertEqual(before, (f.stat().st_mtime_ns, hashlib.sha1(f.read_bytes()).hexdigest()))
+
+    def test_every_command_runs(self):
+        write(self.proj / f"{SID}.jsonl", [assistant("msg_1", "req_1")])
+        cc = self.tmp / "ccusage.json"
+        cc.write_text(json.dumps({"session": []}), encoding="utf-8")
+        base = ["--db", str(self.tmp / "cli" / "history.db"), "--projects", str(self.projects)]
+        for cmd in ([], ["scan"], ["report"], ["report", "--no-scan"],
+                    ["report", "--automated"], ["compare", str(cc)]):
+            with self.subTest(cmd=cmd):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(main(base + cmd), 0)
+                self.assertTrue(out.getvalue())
+                if not cmd or cmd[0] == "report":
+                    self.assertIn("demo-app", out.getvalue())
 
     def test_compare_with_ccusage(self):
         write(self.proj / f"{SID}.jsonl", [assistant("msg_1", "req_1", ts="2020-01-01T00:00:00Z")])
