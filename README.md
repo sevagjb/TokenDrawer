@@ -2,7 +2,25 @@
 
 A local Windows dashboard that shows where your Claude Code tokens go: by session, project, day and model.
 
-> **Status:** planning. There is no app yet. See [the plan](docs/PLAN.md).
+> **Status:** step 2 of [the plan](docs/PLAN.md): a command-line reader and history database. No dashboard yet.
+
+## Usage
+
+Python 3.10 or later, standard library only.
+
+```
+python -m tokendrawer            # scan new or changed logs, then print totals
+python -m tokendrawer scan       # scan only
+python -m tokendrawer report --no-scan --automated
+python -m tokendrawer compare ccusage.json   # output of: npx ccusage session --json
+python -m unittest discover -s tests -t .
+```
+
+The history database is `%LOCALAPPDATA%\TokenDrawer\history.db`. It keeps
+sessions after Claude Code deletes their logs.
+
+Totals are shown two ways: **total** includes conversation compaction calls,
+**ccusage-compatible** leaves them out, as ccusage does.
 
 ## What it will do
 

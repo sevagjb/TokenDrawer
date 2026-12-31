@@ -181,3 +181,30 @@ contain conversation text or account identifiers. Never store them.
 7. Keep only the newest title per session. Store no other text.
 8. Mark sessions as automated when `entrypoint` is `sdk-cli` and there is at most one response.
 9. Optionally store the last `cost-state` per session for checking.
+
+## Findings from step 2 (31 December 2026)
+
+- `.record` files also hold `type: "user"` lines: the prompt sent to the side
+  call. They are text and are skipped without being stored.
+- `derived-from` records hold a list of objects, not session ID strings. The
+  one seen pointed to its own session.
+- The reader matched `ccusage session --json` exactly for all 106 Claude
+  sessions (ccusage-compatible total 70.04 M, plus 1.47 M compaction).
+- **Unaccounted sessions.** Four sessions now have a higher `cost-state` than
+  the logs (75 k, 0.20 M, 0.96 M, 2.69 M tokens), the fourth being a session
+  from 31 December. What was checked:
+  - Resumed: no. Each session has one `startTime` in every `cost-state`.
+  - Forked: no. No `derived-from` points to another session, and no response
+    appears in two sessions.
+  - Moved: one session is in two folders and one has `relocated` records, but
+    the other two have neither, and moved files are read in full.
+  - Rewound: only one of the four has `file-history-delta` records.
+  - Subagents: no `Agent` or `Task` tool calls in any of the four.
+  - **Lead, not proven:** all four ran on `claude-opus-5-5` in auto permission
+    mode. The two finished `claude-opus-5-6` sessions, also in auto mode, match
+    exactly. The extra usage is in all four fields: mostly cache reads, about 5
+    output tokens per tool call, and no extra thinking tokens. That looks like
+    short side calls that reuse the session's prompt cache (for example
+    permission checks) but are not written to the transcript. It is still an
+    open question. The current `claude-opus-5-5` session, once it has a
+    `cost-state`, is a way to test it.
