@@ -37,6 +37,9 @@ def main(argv=None) -> int:
               f" {st.repeats} repeats ignored, {st.bad_lines} unreadable lines,"
               f" {st.unknown_lines} lines of unknown type"
               + (f" ({dict(st.unknown_types)})" if st.unknown_types else "") + ".")
+        if st.files_unreadable:
+            print(f"{st.files_unreadable} files could not be opened and will be tried again"
+                  " on the next scan.")
         print(f"Database: {args.db}")
         print()
     if cmd == "report":

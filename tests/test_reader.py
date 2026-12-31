@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from tokendrawer import store
 from tokendrawer.reader import scan
@@ -145,6 +146,33 @@ class ReaderTest(unittest.TestCase):
                    "sessionId": SID}])
         st = self.scan()
         self.assertEqual((st.new_main, st.repeats), (1, 1))
+
+    def test_moved_session_belongs_to_its_newest_project(self):
+        old = assistant("msg_1", "req_1", ts="2026-12-01T10:00:00.000Z", cwd="C:\\z-old")
+        new = assistant("msg_2", "req_2", ts="2026-12-02T10:00:00.000Z", cwd="C:\\a-new")
+        write(self.projects / "C--z-old" / f"{SID}.jsonl", [old])   # read last
+        write(self.projects / "C--a-new" / f"{SID}.jsonl", [new])
+        self.scan()
+        self.assertEqual(load_sessions(self.conn)[0].project, "C:\\a-new")
+        # a later change to the old file doesn't move it back
+        write(self.projects / "C--z-old" / f"{SID}.jsonl", [old], mode="a")
+        self.scan()
+        self.assertEqual(load_sessions(self.conn)[0].project, "C:\\a-new")
+
+    def test_file_that_cannot_be_opened_is_retried(self):
+        write(self.proj / f"{SID}.jsonl", [assistant("msg_1", "req_1")])
+        write(self.proj / f"{SID2}.jsonl", [assistant("msg_2", "req_2", sid=SID2)])
+        real_open = open
+
+        def locked(path, *a, **kw):
+            if str(path).endswith(f"{SID}.jsonl"):
+                raise PermissionError("in use")
+            return real_open(path, *a, **kw)
+
+        with mock.patch("builtins.open", locked):
+            st = self.scan()
+        self.assertEqual((st.new_main, st.files_unreadable), (1, 1))
+        self.assertEqual(self.scan().new_main, 1)
 
     def test_compaction_is_a_separate_source(self):
         write(self.proj / f"{SID}.jsonl", [assistant("msg_1", "req_1", i=1, o=1, cw=1, cr=7)])

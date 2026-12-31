@@ -40,6 +40,7 @@ class ScanStats:
     files_read: int = 0
     files_reset: int = 0
     files_missing: int = 0
+    files_unreadable: int = 0
     lines_read: int = 0
     bad_lines: int = 0
     unknown_lines: int = 0
@@ -100,6 +101,7 @@ class _Session:
 
     def __init__(self):
         self.vals = {}
+        self.cwd_ts = None    # timestamp of the line vals['cwd'] came from
         self.first_ts = None
         self.last_ts = None
         self.cost = None      # (totalCostUSD, models dict)
@@ -157,9 +159,14 @@ class Reader:
                 offset = 0
                 self.stats.files_reset += 1
 
-        with open(path, "rb") as fh:   # read only
-            fh.seek(offset)
-            data = fh.read()
+        try:
+            with open(path, "rb") as fh:   # read only
+                fh.seek(offset)
+                data = fh.read()
+        except OSError:
+            # Locked or just deleted: leave it for the next scan.
+            self.stats.files_unreadable += 1
+            return
         end = data.rfind(b"\n")
         complete = data[: end + 1] if end >= 0 else b""
         new_offset = offset + len(complete)
@@ -258,10 +265,14 @@ class Reader:
 
     def _note_meta(self, s: _Session, obj: dict, path: Path):
         folder = self._project_folder(path)
+        line_ts = obj["timestamp"] if isinstance(obj.get("timestamp"), str) else ""
         if isinstance(obj.get("cwd"), str):
-            # cwd and its folder move together (a moved session keeps the latest)
-            s.vals["cwd"] = obj["cwd"]
-            s.vals["project_folder"] = folder
+            # cwd and its folder move together. Files are read in name order, so a
+            # moved session needs the newest line, not the last one read.
+            if s.cwd_ts is None or line_ts >= s.cwd_ts:
+                s.cwd_ts = line_ts
+                s.vals["cwd"] = obj["cwd"]
+                s.vals["project_folder"] = folder
         elif "project_folder" not in s.vals:
             s.vals["project_folder"] = folder
         if isinstance(obj.get("entrypoint"), str):
@@ -376,6 +387,9 @@ class Reader:
                     continue
                 if k == "entrypoint" and row["entrypoint"]:
                     continue
+                if k in ("cwd", "project_folder") and row["cwd"] \
+                        and (s.cwd_ts or "") < (row["last_ts"] or ""):
+                    continue  # an older file of a moved session
                 upd[k] = v
             if s.first_ts and (not row["first_ts"] or s.first_ts < row["first_ts"]):
                 upd["first_ts"] = s.first_ts
