@@ -4,7 +4,6 @@ The native code comes from the window test (docs/WINDOW-TEST.md).
 """
 
 import ctypes
-import os
 import threading
 import winreg
 from ctypes import wintypes
@@ -22,7 +21,7 @@ WIDTH, HEIGHT = 1240, 1000
 MIN_SIZE = (900, 600)
 
 # The page only uses its own files. This also keeps the browser engine itself offline.
-BROWSER_ARGUMENTS = ("--disable-background-networking --disable-component-update --disable-sync"
+BROWSER_ARGUMENTS = (" --disable-background-networking --disable-component-update --disable-sync"
                      " --disable-domain-reliability --no-pings"
                      ' --host-resolver-rules="MAP * ~NOTFOUND"')
 
@@ -249,13 +248,19 @@ def open_window(db: Path, projects: Path):
     # A file address, because pywebview starts a local web server for a plain path.
     # The appearance goes along, so the page is right from the first frame.
     look = urlencode({**native.look, "blurred": int(native.blurred)})
-    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = BROWSER_ARGUMENTS
     window = webview.create_window(
         TITLE, f"{PAGE.as_uri()}#{look}", js_api=Api(Dashboard(db, projects), native, settings_path),
         width=WIDTH, height=HEIGHT, min_size=MIN_SIZE, transparent=True, frameless=True,
         easy_drag=False)
 
-    from webview.platforms import winforms
+    from webview.platforms import edgechromium, winforms
+
+    class OfflineBrowser(edgechromium.WebView2):
+        def EnsureCoreWebView2Async(self, environment):  # pywebview has no setting for this
+            self.CreationProperties.AdditionalBrowserArguments += BROWSER_ARGUMENTS
+            return super().EnsureCoreWebView2Async(environment)
+
+    edgechromium.WebView2 = OfflineBrowser
     original = winforms.BrowserView.BrowserForm.update_title_bar_theme
 
     def update_theme(form):
