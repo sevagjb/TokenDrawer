@@ -15,7 +15,7 @@ from .window import (FRAME_CHANGED, NO_ACTIVATE, NO_ORDER, WM_NCLBUTTONDOWN, Nat
 
 TITLE = "TokenDrawer limits"
 PAGE = Path(__file__).parent / "web" / "widget.html"
-WIDTH, HEIGHT, FABLE_HEIGHT = 290, 176, 228
+WIDTH, HEIGHT = 290, 228
 MARGIN = 24
 
 WM_DISPLAYCHANGE, WM_EXITSIZEMOVE = 0x7E, 0x232
@@ -98,7 +98,6 @@ class Widget(NativeWindow):
         if self.form:
             self.run(self.update)
             if "fable" in prefs:
-                self.run(self._place)
                 run_js_soon(self.window, "update()")
         if self._prefs["on"] != before["on"]:
             self._on_change()
@@ -147,7 +146,7 @@ class Widget(NativeWindow):
         """Where it was left, or at the top right. Always completely on a screen."""
         scale = user32.GetDpiForWindow(self.hwnd) / 96
         width = round(WIDTH * scale)
-        height = round((FABLE_HEIGHT if self._prefs["fable"] else HEIGHT) * scale)
+        height = round(HEIGHT * scale)
         x, y = self._prefs["x"], self._prefs["y"]
         if x is None:
             area = monitor_info(user32.MonitorFromWindow(self.hwnd, 1)).work  # 1: the main screen if on none

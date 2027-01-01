@@ -246,9 +246,9 @@ class DashboardTest(unittest.TestCase):
 
     def test_the_widget_stays_on_the_screen(self):
         screen = (0, 0, 1920, 1040)
-        self.assertEqual(settings.keep_inside(100, 200, 290, 176, screen), (100, 200))
-        self.assertEqual(settings.keep_inside(-1200, 40, 290, 176, screen), (0, 40))
-        self.assertEqual(settings.keep_inside(1900, 1030, 290, 176, screen), (1630, 864))
+        self.assertEqual(settings.keep_inside(100, 200, 290, 228, screen), (100, 200))
+        self.assertEqual(settings.keep_inside(-1200, 40, 290, 228, screen), (0, 40))
+        self.assertEqual(settings.keep_inside(1900, 1030, 290, 228, screen), (1630, 812))
 
     def test_settings_are_remembered_and_checked(self):
         path = self.tmp / "new" / "settings.json"
