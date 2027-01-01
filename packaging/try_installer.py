@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.request
 import winreg
 from ctypes import wintypes
 from datetime import date
@@ -34,11 +35,19 @@ SHOTS = ROOT / "dist" / "screenshots"
 SHOTS.mkdir(parents=True, exist_ok=True)
 WIDGET = "TokenDrawer limits"
 WIDGET_FILE = paths.default_db_path().parent / "widget.json"
+RELEASED = "https://github.com/sevagjb/tokendrawer/releases/latest/download/TokenDrawer-Setup.exe"
 SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
 def window(title="TokenDrawer"):
     return user32.FindWindowW(None, title)
+
+
+def process():
+    """The number of the running program, or 0."""
+    number = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(wintypes.HWND(window()), ctypes.byref(number))
+    return number.value
 
 
 def visible(title="TokenDrawer"):
@@ -273,13 +282,38 @@ shot("8-widget-blur")
 start()
 check("the window opens next to it", visible)
 
-subprocess.run([SETUP, *SILENT], check=True)
-check("an update closes the running program", lambda: app.poll() is not None)
-app = start()
-check("window opens after the update", visible)
-check("the widget is there after the update", widget)
-time.sleep(3)
+
+def update(what, seen, with_widget):
+    """Update while it runs. It must stop, and come back by itself the way it was."""
+    before = process()
+    subprocess.run([SETUP, *SILENT], check=True)
+    check(f"an update starts it again ({what})", lambda: process() not in (0, before))
+    check(f"the window is as it was ({what})", lambda: visible() == seen)
+    check(f"the widget is as it was ({what})", lambda: widget() == with_widget)
+    time.sleep(5)
+    assert visible() == seen and widget() == with_widget, f"changed after a while: {what}"
+
+
+update("window and widget", True, True)
+check("the old program has ended", lambda: app.poll() is not None)
 shot("9-updated")
+close()
+check("only the widget is left", lambda: not visible() and widget())
+update("only the widget", False, True)
+user32.PostMessageW(window(WIDGET), 0x10, 0, 0)
+check("only the icon is left", lambda: not widget())
+update("only the icon", False, False)
+
+# The released version is the one that runs when people update to this one
+subprocess.run(["taskkill", "/f", "/im", "TokenDrawer.exe"], check=True)
+check("it has stopped", lambda: not window())
+old = ROOT / "dist" / "released.exe"
+urllib.request.urlretrieve(RELEASED, old)
+subprocess.run([old, *SILENT], check=True)
+start("--tray")
+check("the released version runs", window)
+time.sleep(8)
+update("from the released version, in the background", False, False)
 subprocess.run(["taskkill", "/f", "/im", "TokenDrawer.exe"], check=True)
 subprocess.run([next(APP.glob("unins*.exe")), *SILENT], check=True)
 check("uninstalled", lambda: not EXE.exists())
