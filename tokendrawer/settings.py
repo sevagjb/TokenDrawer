@@ -5,10 +5,13 @@ import os
 import sys
 from pathlib import Path
 
+from .limits import CARD
+
 THEMES = ("windows", "light", "dark")
 LEVELS = range(0, 31, 5)  # transparency in percent
 DEFAULTS = {"theme": "windows", "level": 0}
-WIDGET = {"on": False, "top": True, "fable": False, "x": None, "y": None}  # x and y in screen pixels
+WIDGET = {"on": False, "top": True, "hidden": ["Fable"],  # names from CARD
+          "x": None, "y": None}  # in screen pixels
 
 
 def clean(theme, level) -> dict:
@@ -28,9 +31,15 @@ def load_widget(path: Path) -> dict:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         found = {key: data[key] for key, value in WIDGET.items()
-                 if key in data and type(data[key]) is (int if value is None else bool)}
-    except (OSError, ValueError, TypeError):
+                 if key in data and type(data[key]) is (int if value is None else type(value))}
+        if "hidden" not in found and data.get("fable") is True:  # from before version 0.7
+            found["hidden"] = []
+    except (OSError, ValueError, TypeError, AttributeError):
         found = {}
+    if "hidden" in found:
+        found["hidden"] = [name for name in CARD if name in found["hidden"]]
+        if len(found["hidden"]) == len(CARD):
+            del found["hidden"]
     if not ("x" in found and "y" in found):
         found.update(x=None, y=None)
     return {**WIDGET, **found}

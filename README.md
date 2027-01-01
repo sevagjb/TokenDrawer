@@ -12,7 +12,7 @@ Windows 11. Download `TokenDrawer-Setup.exe` from the repository's Releases page
 
 - To update, open the newer installer. Your history and settings stay.
 - **Settings**, **Start with Windows** opens TokenDrawer as an icon next to the clock. Closing the window then keeps it there. To stop it, right-click the icon and choose **Exit**.
-- **Settings**, **Show widget on the desktop** shows your plan limits in a small floating card. Drag it where you want, right-click it for its options, or double-click it to open TokenDrawer.
+- **Settings**, **Show widget on the desktop** shows your plan limits in a small floating card. Drag it where you want, right-click it for its options, such as **Show limits** to choose what it shows, or double-click it to open TokenDrawer.
 - Uninstalling keeps the history in `%LOCALAPPDATA%\TokenDrawer`. Delete that folder to remove it too.
 
 ## Run from source
@@ -92,7 +92,7 @@ GitHub builds the installer for every pull request, installs it on a test comput
 
 TokenDrawer reads the limits from files on this PC and uses the newest numbers. It doesn't use your Claude login and doesn't ask a server, so it costs no tokens.
 
-- **From the Ulanzi Deck plugin:** the [sevagjb/ulanzideck_claude](https://github.com/sevagjb/ulanzideck_claude) version checks the limits every 5 minutes and writes the percentages to `%LOCALAPPDATA%\TokenDrawer\limits.json`. Ulanzi Studio must be running with at least one usage button. Pressing a usage button updates them right away.
+- **From the plugin for the Ulanzi D200:** the [sevagjb/ulanzideck_claude](https://github.com/sevagjb/ulanzideck_claude) version checks the limits every 5 minutes and writes the percentages to `%LOCALAPPDATA%\TokenDrawer\limits.json`. Ulanzi Studio must be running with at least one usage button. Pressing a usage button updates them right away.
 - **From Claude Code:** on some PCs it keeps the last limits it received in `%USERPROFILE%\.claude.json`. That format isn't documented.
 
 The time of the last check is shown below the limits. After a limit resets, TokenDrawer shows "–%" until there is a newer check.

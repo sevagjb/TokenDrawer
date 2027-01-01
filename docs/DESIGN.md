@@ -25,12 +25,13 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 
 ## Desktop widget
 
-- One card of 290 x 228 px with three rows: Chat and 5-hour, Code and Cowork, Weekly. Then the two reset times. **Show Fable** adds Fable next to Weekly.
+- One card, 290 px wide, with two limits in a row: Chat and 5-hour, Code and Cowork, Weekly and Fable. Then the two reset times.
+- **Show limits** in the right-click menu turns each limit on or off. The menu stays open while choosing, and the last limit can't be turned off. Fable is off at first. The others move up, and a last one alone gets the whole row. The card is 124, 176 or 228 px high for one, two or three rows.
 - Same theme, transparency and corners as the window. Same limit colors: orange from 80%, red at 100%.
 - When the last check is more than 15 minutes ago, the numbers and bars are grey and the text says when that was.
 - It floats above other windows, but not above a full-screen one on the same screen. It isn't in the taskbar.
 - Drag it anywhere. Its place is remembered, and it always opens completely on a screen. The first time it opens at the top right.
-- Double-click opens TokenDrawer. Right-click: Keep on top, Show Fable, Open TokenDrawer, Hide widget.
+- Double-click opens TokenDrawer. Right-click: Keep on top, Show limits, Open TokenDrawer, Hide widget.
 - It is off by default. **Show widget** is in Settings and in the menu of the icon next to the clock. While it is on, closing the window keeps TokenDrawer running.
 
 ## Cloud (step 3c)

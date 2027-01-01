@@ -13,7 +13,7 @@ from unittest import mock
 
 from tests import made_up_logs
 from tests.test_reader import AUTO, SID, SID2, assistant, compact, cost_state, user, write
-from tokendrawer import settings
+from tokendrawer import limits, settings
 from tokendrawer.dashboard import (Dashboard, _axis_step, group_projects, project_path, short,
                                    short_date)
 from tokendrawer.report import load_sessions
@@ -237,12 +237,17 @@ class DashboardTest(unittest.TestCase):
     def test_widget_settings(self):
         path = self.tmp / "widget.json"
         self.assertEqual(settings.load_widget(path), settings.WIDGET)
-        saved = {"on": True, "top": False, "fable": True, "x": -1200, "y": 40}
+        saved = {"on": True, "top": False, "hidden": ["Chat", "Code"], "x": -1200, "y": 40}
         settings.save(path, saved)
         self.assertEqual(settings.load_widget(path), saved)
-        for text in ("[]", "5", "{", '{"on": 1, "x": 5}', '{"x": true, "y": 5}'):
+        for text in ("[]", "5", "{", '{"on": 1, "x": 5}', '{"x": true, "y": 5}', '{"hidden": "Chat"}',
+                     json.dumps({"hidden": list(limits.CARD)})):
             path.write_text(text)
             self.assertEqual(settings.load_widget(path), settings.WIDGET)
+        for text, hidden in (('{"fable": true}', []), ('{"fable": false}', ["Fable"]),
+                             ('{"fable": true, "hidden": ["Code", 5, "Nothing"]}', ["Code"])):
+            path.write_text(text)
+            self.assertEqual(settings.load_widget(path)["hidden"], hidden)
 
     def test_the_widget_stays_on_the_screen(self):
         screen = (0, 0, 1920, 1040)

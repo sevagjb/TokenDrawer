@@ -1,7 +1,7 @@
 """The plan limits: 5-hour, weekly, and the weekly parts such as Fable, Code, Chat and Cowork.
 
 They come from files on this PC, whichever is newer:
-- limits.json next to the history database, written every few minutes by the Ulanzi Deck
+- limits.json next to the history database, written every few minutes by the Ulanzi D200
   plugin (sevagjb/ulanzideck_claude).
 - .claude.json, where Claude Code can keep the last limits it received. Its format isn't
   documented, and not every PC has them there.
@@ -19,7 +19,7 @@ MAX_SIZE = 100_000_000
 FULL, CLOSE = 100, 80
 OLD = timedelta(minutes=15)  # the plugin checks every 5 minutes
 PRODUCTS = (("claude_code", "Code"), ("chat", "Chat"), ("cowork", "Cowork"))
-CARD = ("Chat", "5-hour", "Code", "Cowork", "Weekly")  # the widget, two in a row
+CARD = ("Chat", "5-hour", "Code", "Cowork", "Weekly", "Fable")  # the widget, two in a row
 
 
 def _number(value):
@@ -153,19 +153,22 @@ def view(found, now: datetime) -> dict:
             "text": f"Limits last checked {_when(found['checked'], now)}"}
 
 
-def card(found, now: datetime, fable: bool) -> dict:
-    """What the desktop widget shows: always the same meters, so it keeps its size."""
+def card(found, now: datetime, hidden=("Fable",)) -> dict:
+    """What the desktop widget shows: every chosen meter, also without a number, so it keeps its size."""
     limits = found["limits"] if found else {}
-    names = [*CARD, *(["Fable"] if fable else [])]
-    meters = [_meter(name, limits.get(name), "Not reported", now) for name in names]
+    meters = [_meter(name, limits.get(name), "Not reported", now) for name in CARD if name not in hidden]
     old = bool(found) and now - found["checked"] > OLD
     if not found:
         lines = ["No limits yet", "They come from Ulanzi Studio"]
     elif old:
         lines = [f"Last checked {_when(found['checked'], now)}", "Open Ulanzi Studio to update"]
     else:
-        lines = [f"{m['name']} {m['text'][0].lower()}{m['text'][1:]}" if m["text"] else ""
-                 for m in meters if m["name"] in ("5-hour", "Weekly")]
+        # All others are part of the week, so they have the same reset time
+        weekly = any(m["name"] != "5-hour" for m in meters)
+        resets = [_meter(name, limits.get(name), "Not reported", now) for name in ("5-hour", "Weekly")
+                  if (weekly if name == "Weekly" else name not in hidden)]
+        lines = [f"{m['name']} {m['text'][0].lower()}{m['text'][1:]}" for m in resets if m["text"]]
+        lines = [*lines, f"Last checked {_when(found['checked'], now)}", ""][:2]
     return {"meters": meters, "lines": lines, "old": old}
 
 

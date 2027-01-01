@@ -71,8 +71,18 @@ def mouse(flags, x, y):
     time.sleep(0.15)
 
 
+ENTER, ESCAPE, UP, RIGHT, DOWN = 0x0D, 0x1B, 0x26, 0x27, 0x28
+
+
+def press(*keys):
+    for key in keys:
+        user32.keybd_event(key, 0, 0, 0)
+        user32.keybd_event(key, 0, 2, 0)
+        time.sleep(0.3)
+
+
 def share_limits():
-    """What the Ulanzi Deck plugin writes, checked just now."""
+    """What the Ulanzi D200 plugin writes, checked just now."""
     now = time.time()
     part = {"reset": now + 4 * 86400}
     (paths.default_db_path().parent / "limits.json").write_text(json.dumps({"checked": now, "limits": {
@@ -199,8 +209,14 @@ mouse(8, x - 300, y + 200)
 mouse(16, x - 300, y + 200)
 time.sleep(1)
 shot("6-widget-menu")
-user32.keybd_event(0x1B, 0, 0, 0)
-user32.keybd_event(0x1B, 0, 2, 0)
+before = place(WIDGET)
+press(DOWN, DOWN, RIGHT, ENTER, DOWN, DOWN, ENTER)  # Show limits: Chat and Code off, in one visit
+check("limits can be turned off", lambda: json.loads(WIDGET_FILE.read_text())["hidden"] == ["Chat", "Code", "Fable"], 10)
+check("the widget gets lower", lambda: place(WIDGET)[3] - place(WIDGET)[1] < before[3] - before[1], 10)
+shot("6-widget-chosen-limits")
+press(UP, UP, ENTER)
+check("and on again", lambda: json.loads(WIDGET_FILE.read_text())["hidden"] == ["Code", "Fable"], 10)
+press(ESCAPE, ESCAPE)
 full = subprocess.Popen([sys.executable, "-c", "import tkinter; t = tkinter.Tk(); t.attributes('-fullscreen', True);"
                          "t.after(500, t.focus_force); t.after(12000, t.destroy); t.mainloop()"])
 check("the widget hides for a full-screen window", lambda: not widget(), 10)
