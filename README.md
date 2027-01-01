@@ -10,7 +10,7 @@ A local Windows dashboard that shows where your Claude Code tokens go: by sessio
 
 Windows 11. Download `TokenDrawer-Setup.exe` from the repository's Releases page and open it. It installs for your user only and needs no administrator rights or Python. Windows can warn about an unknown publisher, because the installer isn't signed: choose **More info**, then **Run anyway**.
 
-- To update, open the newer installer. Your history and settings stay.
+- To update, open the newer installer. Your history and settings stay. If TokenDrawer is running, the installer closes it and starts it again.
 - **Settings**, **Start with Windows** opens TokenDrawer as an icon next to the clock. Closing the window then keeps it there. To stop it, right-click the icon and choose **Exit**.
 - **Settings**, **Show widget on the desktop** shows your plan limits in a small floating card. Drag it where you want, right-click it for its options, such as **Show limits** to choose what it shows, or double-click it to open TokenDrawer.
 - Uninstalling keeps the history in `%LOCALAPPDATA%\TokenDrawer`. Delete that folder to remove it too.
