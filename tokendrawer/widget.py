@@ -10,13 +10,20 @@ from urllib.parse import urlencode
 import webview
 
 from . import settings
+from .limits import CARD
 from .window import (FRAME_CHANGED, NO_ACTIVATE, NO_ORDER, WM_NCLBUTTONDOWN, NativeWindow, monitor_info,
                      run_js_soon, user32)
 
 TITLE = "TokenDrawer limits"
 PAGE = Path(__file__).parent / "web" / "widget.html"
-WIDTH, HEIGHT = 290, 228
+WIDTH = 290
 MARGIN = 24
+
+
+def height_for(hidden) -> int:
+    """Two limits next to each other in every row."""
+    return 72 + 52 * ((len(CARD) - len(hidden) + 1) // 2)
+
 
 WM_DISPLAYCHANGE, WM_EXITSIZEMOVE = 0x7E, 0x232
 CAPTION = 0x00C00000
@@ -71,7 +78,7 @@ class Widget(NativeWindow):
         return self._prefs["on"]
 
     def card(self) -> dict:
-        return self._dashboard.limits_card(self._prefs["fable"])
+        return self._dashboard.limits_card(self._prefs["hidden"])
 
     # ---- from any thread ----
 
@@ -82,14 +89,15 @@ class Widget(NativeWindow):
                 return
             self._started = True
         look = urlencode({**self.look, "blurred": int(self.blurred)})
-        options = {"js_api": Api(self), "width": WIDTH, "height": HEIGHT, "min_size": (WIDTH, HEIGHT),
+        options = {"js_api": Api(self), "width": WIDTH, "height": height_for(self._prefs["hidden"]),
+                   "min_size": (WIDTH, height_for(CARD[1:])),
                    "transparent": True, "frameless": True, "easy_drag": False}
         # pywebview only makes another window when it is asked from another thread
         threading.Thread(target=webview.create_window, args=(TITLE, f"{PAGE.as_uri()}#{look}"),
                          kwargs=options, daemon=True).start()
 
     def set(self, **prefs):
-        """Change on, top, fable or the place, and remember it."""
+        """Change on, top, hidden or the place, and remember it."""
         with self._lock:
             before = self._prefs
             self._prefs = {**before, **prefs}
@@ -97,7 +105,8 @@ class Widget(NativeWindow):
         self.start()
         if self.form:
             self.run(self.update)
-            if "fable" in prefs:
+            if "hidden" in prefs:
+                self.run(self._place)
                 run_js_soon(self.window, "update()")
         if self._prefs["on"] != before["on"]:
             self._on_change()
@@ -146,7 +155,7 @@ class Widget(NativeWindow):
         """Where it was left, or at the top right. Always completely on a screen."""
         scale = user32.GetDpiForWindow(self.hwnd) / 96
         width = round(WIDTH * scale)
-        height = round(HEIGHT * scale)
+        height = round(height_for(self._prefs["hidden"]) * scale)
         x, y = self._prefs["x"], self._prefs["y"]
         if x is None:
             area = monitor_info(user32.MonitorFromWindow(self.hwnd, 1)).work  # 1: the main screen if on none
@@ -184,13 +193,36 @@ class Widget(NativeWindow):
             return item
 
         top = add("Keep on top", lambda: self.set(top=not self._prefs["top"]))
-        fable = add("Show Fable", lambda: self.set(fable=not self._prefs["fable"]))
+        show = WinForms.ToolStripMenuItem("Show limits")
+        self._menu.Items.Add(show)
+        shown = {}
+
+        def mark():
+            hidden = self._prefs["hidden"]
+            for name, item in shown.items():
+                item.Checked = name not in hidden
+                item.Enabled = name in hidden or len(hidden) < len(CARD) - 1  # the last one stays
+
+        def switch(name):
+            hidden = self._prefs["hidden"]
+            self.set(hidden=[n for n in CARD if (n in hidden) != (n == name)])
+            mark()
+
+        for name in CARD:
+            shown[name] = show.DropDownItems.Add(name)
+            shown[name].Click += lambda sender, args, name=name: switch(name)
+
+        def closing(sender, args):  # stay open, to choose more than one
+            if args.CloseReason == WinForms.ToolStripDropDownCloseReason.ItemClicked:
+                args.Cancel = True
+        show.DropDown.Closing += closing
         self._menu.Items.Add(WinForms.ToolStripSeparator())
         add("Open TokenDrawer", self.open_dashboard)
         add("Hide widget", lambda: self.set(on=False))
 
         def opening(sender, args):
-            top.Checked, fable.Checked = self._prefs["top"], self._prefs["fable"]
+            top.Checked = self._prefs["top"]
+            mark()
         self._menu.Opening += opening
 
     def show_menu(self):
