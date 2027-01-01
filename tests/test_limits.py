@@ -130,7 +130,7 @@ class LimitsTest(unittest.TestCase):
     def test_the_widget_card(self):
         c = limits.card(limits.parse(state()), NOW, fable=False)
         self.assertEqual([(m["name"], m["value"]) for m in c["meters"]],
-                         [("5-hour", "42%"), ("Weekly", "60%"), ("Code", "54%"), ("Chat", "3%"), ("Cowork", "3%")])
+                         [("Chat", "3%"), ("5-hour", "42%"), ("Code", "54%"), ("Cowork", "3%"), ("Weekly", "60%")])
         self.assertEqual(c["lines"], ["5-hour resets at 15:00", "Weekly resets Sun at 12:00"])
         self.assertFalse(c["old"])
         self.assertEqual(limits.card(limits.parse(state()), NOW, fable=True)["meters"][5]["value"], "12%")
@@ -143,7 +143,7 @@ class LimitsTest(unittest.TestCase):
         self.assertEqual([m["value"] for m in c["meters"]], ["–%"] * 6)
         self.assertEqual((c["lines"][0], c["old"]), ("No limits yet", False))
         c = limits.card(limits.parse(state(limits=None, seven_day_breakdown=None)), NOW, fable=False)
-        self.assertEqual([m["value"] for m in c["meters"]], ["41%", "60%", "–%", "–%", "–%"])
+        self.assertEqual([m["value"] for m in c["meters"]], ["–%", "41%", "–%", "–%", "60%"])
 
     def test_where_the_file_is(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/x"}):

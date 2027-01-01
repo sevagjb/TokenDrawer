@@ -25,7 +25,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 
 ## Desktop widget
 
-- One card of 290 x 228 px with 5-hour, Weekly, Code, Chat and Cowork, then the two reset times. Cowork has its own row, and **Show Fable** adds Fable next to it.
+- One card of 290 x 228 px with three rows: Chat and 5-hour, Code and Cowork, Weekly. Then the two reset times. **Show Fable** adds Fable next to Weekly.
 - Same theme, transparency and corners as the window. Same limit colors: orange from 80%, red at 100%.
 - When the last check is more than 15 minutes ago, the numbers and bars are grey and the text says when that was.
 - It floats above other windows, but not above a full-screen one on the same screen. It isn't in the taskbar.
