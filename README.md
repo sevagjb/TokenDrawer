@@ -79,7 +79,7 @@ Threads in Claude projects currently don't send counts ([claude-code#121629](htt
 - Keep input, output, cache read and cache write tokens separate
 - Separate automated sessions from your own work
 - Keep its own history, so totals survive when Claude Code deletes old logs
-- Show the 5-hour and weekly limits, and the weekly part of Fable, Code and Chat
+- Show the 5-hour and weekly limits, and the weekly part of Fable, Code, Chat and Cowork
 
 ## Releases
 

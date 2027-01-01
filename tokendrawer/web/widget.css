@@ -2,7 +2,7 @@
 body{user-select:none}
 #window{background:rgba(var(--main),var(--alpha));flex-direction:column;justify-content:space-between;padding:15px 18px 12px}
 #meters{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px;font-variant-numeric:tabular-nums}
-#meters>:nth-child(5){grid-column:1/-1}
+#meters>:nth-child(odd):last-child{grid-column:1/-1}
 #meters .spread{align-items:baseline;font-size:13px;font-weight:500;line-height:1.4;color:var(--muted)}
 #meters .value{font:600 24px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.01em;color:var(--ink)}
 #meters .track{height:6px}

@@ -8,7 +8,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 - **Top:** Today, 7 days, 30 days, All. They change the totals, projects and sessions. In the chart, days outside the period fade.
 - **Main:** total, 5-hour and weekly limits, tokens per day for the last 14 days, then the sessions, largest first.
 - The version number stands next to the name, so a screenshot shows it.
-- **Limits:** 5-hour and Weekly with their reset times, and smaller below them Fable, Code and Chat, which are part of the weekly limit. Orange from 80%, red at 100%. Below that, when they were last checked.
+- **Limits:** 5-hour and Weekly with their reset times, and smaller below them Fable, Code, Chat and Cowork, which are part of the weekly limit. Orange from 80%, red at 100%. Below that, when they were last checked.
 
 ## Appearance
 
@@ -25,7 +25,7 @@ Approved on 31 December 2026. The source is `docs/design/dashboard.dc.html`. It 
 
 ## Desktop widget
 
-- One card of 290 x 176 px with 5-hour, Weekly, Code and Chat, then the two reset times. **Show Fable** adds a fifth meter below (228 px high).
+- One card of 290 x 228 px with three rows: Chat and 5-hour, Code and Cowork, Weekly. Then the two reset times. **Show Fable** adds Fable next to Weekly.
 - Same theme, transparency and corners as the window. Same limit colors: orange from 80%, red at 100%.
 - When the last check is more than 15 minutes ago, the numbers and bars are grey and the text says when that was.
 - It floats above other windows, but not above a full-screen one on the same screen. It isn't in the taskbar.

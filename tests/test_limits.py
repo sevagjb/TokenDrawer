@@ -30,7 +30,8 @@ def state(**usage):
             "limits": [{"kind": "session", "percent": 42, "resets_at": iso(FIVE), "scope": None},
                        {"kind": "weekly_all", "percent": 60, "resets_at": iso(WEEK)}, scoped("Fable", 12)],
             "seven_day_breakdown": {"rows": [{"key": "claude_code", "percent": 90, "percent_of_limit": 54},
-                                             {"key": "chat", "percent": 10}]}}
+                                             {"key": "chat", "percent": 5},
+                                             {"key": "cowork", "percent": 5, "percent_of_limit": 3}]}}
     return {"oauthAccount": {"accountUuid": "a", "emailAddress": "someone@example.com"},
             "cachedUsageUtilization": {"fetchedAtMs": int(NOW.timestamp() * 1000), "accountUuid": "a",
                                        "utilization": {**body, **usage}}}
@@ -41,13 +42,13 @@ class LimitsTest(unittest.TestCase):
         v = limits.view(limits.parse(data), now)
         return {m["name"]: (m["value"], m["text"]) for m in v["main"] + v["parts"]}
 
-    def test_all_five(self):
+    def test_all_six(self):
         self.assertEqual(self.shown(state()), {
             "5-hour": ("42%", "Resets at 15:00"), "Weekly": ("60%", "Resets Sun at 12:00"),
             "Fable": ("12%", "Resets Sun at 12:00"), "Code": ("54%", "Resets Sun at 12:00"),
-            "Chat": ("6%", "Resets Sun at 12:00")})
+            "Chat": ("3%", "Resets Sun at 12:00"), "Cowork": ("3%", "Resets Sun at 12:00")})
         v = limits.view(limits.parse(state()), NOW)
-        self.assertEqual([m["name"] for m in v["parts"]], ["Fable", "Code", "Chat"])
+        self.assertEqual([m["name"] for m in v["parts"]], ["Fable", "Code", "Chat", "Cowork"])
         self.assertIn("at 12:00", v["text"])
         self.assertNotIn("example", json.dumps(v))
 
@@ -60,12 +61,12 @@ class LimitsTest(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in s.items()}, {"5-hour": "41%", "Weekly": "60%"})
         s = self.shown(state(five_hour=None, limits=[], seven_day_breakdown={"rows": [{"key": "chat", "percent": 100}]}))
         self.assertEqual({k: v[0] for k, v in s.items()},
-                         {"5-hour": "–%", "Weekly": "60%", "Code": "0%", "Chat": "60%"})
+                         {"5-hour": "–%", "Weekly": "60%", "Code": "0%", "Chat": "60%", "Cowork": "0%"})
 
     def test_just_after_a_weekly_reset(self):
         s = self.shown(state(limits=[{"kind": "weekly_all", "percent": 0, "resets_at": iso(WEEK)}],
                              seven_day_breakdown={"rows": []}))
-        self.assertEqual((s["Code"][0], s["Chat"][0]), ("0%", "0%"))
+        self.assertEqual((s["Code"][0], s["Chat"][0], s["Cowork"][0]), ("0%", "0%", "0%"))
 
     def test_colors(self):
         def one(n):
@@ -109,7 +110,7 @@ class LimitsTest(unittest.TestCase):
             "seven_day_by_cowork": {"percent": 9, "reset": week, "name": "Cowork"}}}
         v = limits.view(limits.parse_shared(data), NOW)
         self.assertEqual({m["name"]: m["value"] for m in v["main"] + v["parts"]},
-                         {"5-hour": "42%", "Weekly": "57%", "Fable": "12%", "Code": "54%", "Chat": "0%"})
+                         {"5-hour": "42%", "Weekly": "57%", "Fable": "12%", "Code": "54%", "Chat": "0%", "Cowork": "9%"})
         for bad in (None, [], {}, {"checked": "x", "limits": {}}, {"checked": 1, "limits": {"five_hour": 5}}):
             self.assertIsNone(limits.parse_shared(bad))
 
@@ -129,20 +130,20 @@ class LimitsTest(unittest.TestCase):
     def test_the_widget_card(self):
         c = limits.card(limits.parse(state()), NOW, fable=False)
         self.assertEqual([(m["name"], m["value"]) for m in c["meters"]],
-                         [("5-hour", "42%"), ("Weekly", "60%"), ("Code", "54%"), ("Chat", "6%")])
+                         [("Chat", "3%"), ("5-hour", "42%"), ("Code", "54%"), ("Cowork", "3%"), ("Weekly", "60%")])
         self.assertEqual(c["lines"], ["5-hour resets at 15:00", "Weekly resets Sun at 12:00"])
         self.assertFalse(c["old"])
-        self.assertEqual(limits.card(limits.parse(state()), NOW, fable=True)["meters"][4]["value"], "12%")
+        self.assertEqual(limits.card(limits.parse(state()), NOW, fable=True)["meters"][5]["value"], "12%")
 
     def test_the_widget_card_with_old_or_no_numbers(self):
         c = limits.card(limits.parse(state()), NOW + timedelta(minutes=16), fable=False)
         self.assertTrue(c["old"])
         self.assertEqual(c["lines"], ["Last checked at 12:00", "Open Ulanzi Studio to update"])
         c = limits.card(None, NOW, fable=True)
-        self.assertEqual([m["value"] for m in c["meters"]], ["–%"] * 5)
+        self.assertEqual([m["value"] for m in c["meters"]], ["–%"] * 6)
         self.assertEqual((c["lines"][0], c["old"]), ("No limits yet", False))
         c = limits.card(limits.parse(state(limits=None, seven_day_breakdown=None)), NOW, fable=False)
-        self.assertEqual([m["value"] for m in c["meters"]], ["41%", "60%", "–%", "–%"])
+        self.assertEqual([m["value"] for m in c["meters"]], ["–%", "41%", "–%", "–%", "60%"])
 
     def test_where_the_file_is(self):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": "/x"}):

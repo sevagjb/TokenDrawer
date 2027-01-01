@@ -1,4 +1,4 @@
-"""The plan limits: 5-hour, weekly, and the weekly parts such as Fable, Code and Chat.
+"""The plan limits: 5-hour, weekly, and the weekly parts such as Fable, Code, Chat and Cowork.
 
 They come from files on this PC, whichever is newer:
 - limits.json next to the history database, written every few minutes by the Ulanzi Deck
@@ -18,7 +18,8 @@ from pathlib import Path
 MAX_SIZE = 100_000_000
 FULL, CLOSE = 100, 80
 OLD = timedelta(minutes=15)  # the plugin checks every 5 minutes
-PRODUCTS = (("claude_code", "Code"), ("chat", "Chat"))
+PRODUCTS = (("claude_code", "Code"), ("chat", "Chat"), ("cowork", "Cowork"))
+CARD = ("Chat", "5-hour", "Code", "Cowork", "Weekly")  # the widget, two in a row
 
 
 def _number(value):
@@ -68,7 +69,7 @@ def parse(data) -> dict | None:
         if isinstance(name, str) and name and _number(entry.get("percent")) is not None:
             limits[name[:30]] = (_number(entry["percent"]), _time(entry.get("resets_at")))
 
-    # Which part of the weekly limit went to Code and to Chat
+    # Which part of the weekly limit went to Code, Chat and Cowork
     if "Weekly" in limits:
         weekly, reset = limits["Weekly"]
         split = _dict(usage.get("seven_day_breakdown")).get("rows")
@@ -146,15 +147,16 @@ def view(found, now: datetime) -> dict:
     main = [_meter(name, limits.get(name), "Not reported", now) for name in ("5-hour", "Weekly")]
     products = [name for _, name in PRODUCTS]
     models = sorted(n for n in limits if n not in ("5-hour", "Weekly", *products))
-    parts = [_meter(n, limits[n], "", now) for n in [*models[:2], *(p for p in products if p in limits)]]
-    return {"main": main, "parts": parts[:4],
+    # One model, because at most four fit next to each other
+    parts = [_meter(n, limits[n], "", now) for n in [*models[:1], *(p for p in products if p in limits)]]
+    return {"main": main, "parts": parts,
             "text": f"Limits last checked {_when(found['checked'], now)}"}
 
 
 def card(found, now: datetime, fable: bool) -> dict:
     """What the desktop widget shows: always the same meters, so it keeps its size."""
     limits = found["limits"] if found else {}
-    names = ["5-hour", "Weekly", *(name for _, name in PRODUCTS), *(["Fable"] if fable else [])]
+    names = [*CARD, *(["Fable"] if fable else [])]
     meters = [_meter(name, limits.get(name), "Not reported", now) for name in names]
     old = bool(found) and now - found["checked"] > OLD
     if not found:
@@ -162,7 +164,8 @@ def card(found, now: datetime, fable: bool) -> dict:
     elif old:
         lines = [f"Last checked {_when(found['checked'], now)}", "Open Ulanzi Studio to update"]
     else:
-        lines = [f"{m['name']} {m['text'][0].lower()}{m['text'][1:]}" if m["text"] else "" for m in meters[:2]]
+        lines = [f"{m['name']} {m['text'][0].lower()}{m['text'][1:]}" if m["text"] else ""
+                 for m in meters if m["name"] in ("5-hour", "Weekly")]
     return {"meters": meters, "lines": lines, "old": old}
 
 

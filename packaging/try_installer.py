@@ -77,7 +77,8 @@ def share_limits():
     part = {"reset": now + 4 * 86400}
     (paths.default_db_path().parent / "limits.json").write_text(json.dumps({"checked": now, "limits": {
         "five_hour": {"percent": 42, "reset": now + 7200}, "seven_day": {"percent": 83, **part},
-        "seven_day_by_claude_code": {"percent": 61, **part}, "seven_day_by_chat": {"percent": 22, **part}}}))
+        "seven_day_by_claude_code": {"percent": 61, **part}, "seven_day_by_chat": {"percent": 13, **part},
+        "seven_day_by_cowork": {"percent": 9, **part}}}))
 
 
 def check(what, test, seconds=40):
