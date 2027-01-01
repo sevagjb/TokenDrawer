@@ -71,14 +71,33 @@ def mouse(flags, x, y):
     time.sleep(0.15)
 
 
-ENTER, ESCAPE, UP, RIGHT, DOWN = 0x0D, 0x1B, 0x26, 0x27, 0x28
+def menus():
+    """The open menus: {window: (left, top, right, bottom)}."""
+    found = {}
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _):
+        name = ctypes.create_unicode_buffer(200)
+        user32.GetClassNameW(wintypes.HWND(hwnd), name, 200)
+        if (user32.IsWindowVisible(hwnd) and name.value.startswith("WindowsForms10.")
+                and not user32.GetWindowTextLengthW(wintypes.HWND(hwnd))):
+            rect = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            found[hwnd] = rect.left, rect.top, rect.right, rect.bottom
+        return True
+    user32.EnumWindows(each, 0)
+    return found
 
 
-def press(*keys):
-    for key in keys:
-        user32.keybd_event(key, 0, 0, 0)
-        user32.keybd_event(key, 0, 2, 0)
-        time.sleep(0.3)
+def click(x, y):
+    mouse(1, x, y)
+    mouse(2, x, y)
+    mouse(4, x, y)
+    time.sleep(0.5)
+
+
+def hidden_limits():
+    return json.loads(WIDGET_FILE.read_text())["hidden"]
 
 
 def share_limits():
@@ -210,13 +229,23 @@ mouse(16, x - 300, y + 200)
 time.sleep(1)
 shot("6-widget-menu")
 before = place(WIDGET)
-press(DOWN, DOWN, RIGHT, ENTER, DOWN, DOWN, ENTER)  # Show limits: Chat and Code off, in one visit
-check("limits can be turned off", lambda: json.loads(WIDGET_FILE.read_text())["hidden"] == ["Chat", "Code", "Fable"], 10)
-check("the widget gets lower", lambda: place(WIDGET)[3] - place(WIDGET)[1] < before[3] - before[1], 10)
-shot("6-widget-chosen-limits")
-press(UP, UP, ENTER)
-check("and on again", lambda: json.loads(WIDGET_FILE.read_text())["hidden"] == ["Code", "Fable"], 10)
-press(ESCAPE, ESCAPE)
+check("the widget's menu opens", lambda: len(menus()) == 1, 10)
+(menu, (left, top, right, bottom)), = menus().items()
+click((left + right) // 2, top + round((bottom - top) * 0.3))  # the second of five, and a line
+check("the list of limits opens", lambda: len(menus()) == 2, 10)
+left, top, right, bottom = next(rect for hwnd, rect in menus().items() if hwnd != menu)
+chat, code = (top + round((bottom - top) * (n + 0.5) / 6) for n in (0, 2))
+click((left + right) // 2, chat)
+click((left + right) // 2, code)
+shot("7-widget-list")
+print("     ", hidden_limits(), menus(), flush=True)
+check("two limits can be turned off in one visit", lambda: hidden_limits() == ["Chat", "Code", "Fable"], 10)
+check("the widget gets lower", lambda: place(WIDGET)[3] - place(WIDGET)[1] == before[3] - before[1] - 52, 10)
+click((left + right) // 2, chat)
+check("and one on again", lambda: hidden_limits() == ["Code", "Fable"], 10)
+user32.SetForegroundWindow(user32.FindWindowW("Progman", None))
+click(5, 5)
+check("a click elsewhere closes the menu", lambda: not menus(), 10)
 full = subprocess.Popen([sys.executable, "-c", "import tkinter; t = tkinter.Tk(); t.attributes('-fullscreen', True);"
                          "t.after(500, t.focus_force); t.after(12000, t.destroy); t.mainloop()"])
 check("the widget hides for a full-screen window", lambda: not widget(), 10)
@@ -240,7 +269,7 @@ check("the widget comes back with Windows", widget)
 time.sleep(5)
 assert not visible(), "tray start must only show the widget"
 assert place(WIDGET)[2] <= user32.GetSystemMetrics(0), "must be moved back onto the screen"
-shot("7-widget-blur")
+shot("8-widget-blur")
 start()
 check("the window opens next to it", visible)
 
@@ -250,7 +279,7 @@ app = start()
 check("window opens after the update", visible)
 check("the widget is there after the update", widget)
 time.sleep(3)
-shot("8-updated")
+shot("9-updated")
 subprocess.run(["taskkill", "/f", "/im", "TokenDrawer.exe"], check=True)
 subprocess.run([next(APP.glob("unins*.exe")), *SILENT], check=True)
 check("uninstalled", lambda: not EXE.exists())
